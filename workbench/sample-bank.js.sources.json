@@ -1,174 +1,167 @@
 {
   "version": 1,
-  "processing": "Decoded to 22.05kHz mono 16-bit PCM, duration-limited and 50ms tail fade",
+  "note": "Trimmed from the Score Room sample bank; gzip+base64 keeps the unpacked skill under the WorkBuddy 3 MB limit.",
+  "processing": "selected notes, 22.05 kHz mono 16-bit PCM, duration-limited, 50 ms tail fade",
+  "sampleRate": 22050,
   "sources": [
     {
-      "file": "C2.mp3",
       "instrument": "piano",
       "midi": 36,
-      "sha256": "7029a9e84f748433bc33d067ee13d37d0b866768f09ae6c7dac8e2e98e1e53ca",
-      "pcmFrames": 121275
+      "frames": 70560,
+      "sha256": "2ff0f1fe8cbb511ada7a34341ad438d7491564f86324be7a6c3afe3f2a89ae91"
     },
     {
-      "file": "C3.mp3",
       "instrument": "piano",
       "midi": 48,
-      "sha256": "bb70dd921d81b3dda561c19b5c029292ae5a6fba1947e364bf274218ce19a9d1",
-      "pcmFrames": 121275
+      "frames": 70560,
+      "sha256": "cf136412a99d7d81b528831aa83aacfd983d4a9e71ee947a6d9075475dc2fb0e"
     },
     {
-      "file": "Ds3.mp3",
-      "instrument": "piano",
-      "midi": 51,
-      "sha256": "4fe73ea3f2c59a1dbfb35cff1d9d8a9e38cb12ef39a91a13083729544cdafed5",
-      "pcmFrames": 121275
-    },
-    {
-      "file": "Fs3.mp3",
       "instrument": "piano",
       "midi": 54,
-      "sha256": "960fefd90f56608b7edf958dadfeca893cff5744ab9034d61e419401fe45ce9c",
-      "pcmFrames": 121275
+      "frames": 70560,
+      "sha256": "76257a3a0f99a5458644beddee105bc8a8d68909fa5b5ea8d9577e61ccb43e89"
     },
     {
-      "file": "A3.mp3",
-      "instrument": "piano",
-      "midi": 57,
-      "sha256": "8e108fe228e34e32f6b4e61efff732eec53058a9e6f05a8d8e719598b132c4f9",
-      "pcmFrames": 121275
-    },
-    {
-      "file": "C4.mp3",
       "instrument": "piano",
       "midi": 60,
-      "sha256": "689eaa4c2fd7f29a2cc0e386eec462156d523a87d701269e5e2458e66056f4f6",
-      "pcmFrames": 121275
+      "frames": 70560,
+      "sha256": "cf84089a5bafda80cdc26d67c7b71ba01ea13344545181f36a870e8e7ca5456a"
     },
     {
-      "file": "Ds4.mp3",
-      "instrument": "piano",
-      "midi": 63,
-      "sha256": "663e8bb3e2d0fa23a30526dcd7ab0e42609c193c07025647ef46badcf81ec211",
-      "pcmFrames": 121275
-    },
-    {
-      "file": "Fs4.mp3",
       "instrument": "piano",
       "midi": 66,
-      "sha256": "613652f5c96e35736ce6a46bc4ddb6ba1076d1fb16a35a4c22c14e67efdde57c",
-      "pcmFrames": 121275
+      "frames": 70560,
+      "sha256": "0c83ec379ec14ca0c9de5f0317cec11897ea9ecac8763c66b492874546da42ce"
     },
     {
-      "file": "A4.mp3",
-      "instrument": "piano",
-      "midi": 69,
-      "sha256": "a62df24a2c84cea8d18c1fa8aca7c18c877ba2b76a00a591256fa74d3ce54ac3",
-      "pcmFrames": 121275
-    },
-    {
-      "file": "C5.mp3",
       "instrument": "piano",
       "midi": 72,
-      "sha256": "2f5b0f7422063010fb379e684bfdf2daa3911dcd2251413d79fa2a53029fdc30",
-      "pcmFrames": 121275
+      "frames": 70560,
+      "sha256": "abb23c5b02968e32a97d5f2c3d7aa765442a1bebd59256178046ebfb03d4577c"
     },
     {
-      "file": "Ds5.mp3",
-      "instrument": "piano",
-      "midi": 75,
-      "sha256": "bf71096e653ab7ceca3914b9fd44d8c27fe83c162564c5db34bd06b94eb14b8c",
-      "pcmFrames": 121275
-    },
-    {
-      "file": "Fs5.mp3",
       "instrument": "piano",
       "midi": 78,
-      "sha256": "ed2fdf543274ea72ddd4eb634a16356531a5f4040b2a60d34fb12a5c72cbf22f",
-      "pcmFrames": 121275
+      "frames": 70560,
+      "sha256": "b9e11e3d9f2ae8f9250136e485ae41113271c22494806ea55a62d5120f58492a"
     },
     {
-      "file": "A5.mp3",
-      "instrument": "piano",
-      "midi": 81,
-      "sha256": "9e5cee1fe9cf68b7193623d46a27c8956e572c1ff234ca0e11599b556050dec6",
-      "pcmFrames": 121275
-    },
-    {
-      "file": "C6.mp3",
       "instrument": "piano",
       "midi": 84,
-      "sha256": "0d3232edd13ba69fd5caf4a295060ae0fd533b8a1433ae0a038644d70715c907",
-      "pcmFrames": 121275
+      "frames": 70560,
+      "sha256": "3e0c01db4779122ad99c4867f0def1c5fb4283056661d40c660d153b2b5a9b53"
     },
     {
-      "file": "strings-48.mp3",
       "instrument": "strings",
       "midi": 48,
-      "sha256": "9e1473b471b22fa129ad63118e378088b45c0cb3767b61b7b21999eb7415f185",
-      "pcmFrames": 66150
+      "frames": 57330,
+      "sha256": "599e51c8f0e9c5d3434005d01e949e3d761c3f105596f9fbe306fe44fd9a09f6"
     },
     {
-      "file": "strings-55.mp3",
       "instrument": "strings",
       "midi": 55,
-      "sha256": "4b11c0bf78fe9cb494ba5f8adca6406b26cf923628b19b9a9c176bf193404111",
-      "pcmFrames": 66150
+      "frames": 57330,
+      "sha256": "7a1fa5c9731e3fa4f67ebc791396b37ceac7c6e0227b5d0920cf527d0a9687e0"
     },
     {
-      "file": "strings-60.mp3",
       "instrument": "strings",
       "midi": 60,
-      "sha256": "e2ca8e8308c6ab163508f351617af213923fc59d3d380148f1d0df756db109e3",
-      "pcmFrames": 66150
+      "frames": 57330,
+      "sha256": "3ff188b08435514be4e5561d2ff2d3ba683fbae22da00274a561fc4699bb7d55"
     },
     {
-      "file": "strings-67.mp3",
       "instrument": "strings",
       "midi": 67,
-      "sha256": "dbff92d84f73b1854c90c5da3f46cc2b5755ff087b708936f18e454fc008086e",
-      "pcmFrames": 66150
+      "frames": 57330,
+      "sha256": "c37e23a730f69e11fd409d9f3d335c1699cb54b71bb24474a0893dba0ff9a3b5"
     },
     {
-      "file": "strings-72.mp3",
-      "instrument": "strings",
-      "midi": 72,
-      "sha256": "17af2f3d0956ce6b9faacba437f6b48bc43aa1c0f36a700edb7be92df3149239",
-      "pcmFrames": 66150
-    },
-    {
-      "file": "bass-28.mp3",
       "instrument": "bass",
       "midi": 28,
-      "sha256": "e0992776e6e789c6654406c78d49ee994cb9abb4a4592708f2a2a1c8e139cd34",
-      "pcmFrames": 68992
+      "frames": 57330,
+      "sha256": "84e8d5d9a29bf421975a0e3c516af2b9e7b45edabfc8dc5eecaacab5b7caaa52"
     },
     {
-      "file": "bass-33.mp3",
-      "instrument": "bass",
-      "midi": 33,
-      "sha256": "6e9d3dee6b42b0cec224c630a710379398b96b53000e1b9cde6f9195840c0696",
-      "pcmFrames": 68992
-    },
-    {
-      "file": "bass-38.mp3",
       "instrument": "bass",
       "midi": 38,
-      "sha256": "2c51a7d0b2d8b497f5e6e2a9e3bec31167b86b867e67084855c12f26f2b74864",
-      "pcmFrames": 68992
+      "frames": 57330,
+      "sha256": "c3b8fd9ca5382482c8ed0d365ad4596956098f0170c97ec7a4d0973832d7a257"
     },
     {
-      "file": "bass-43.mp3",
       "instrument": "bass",
       "midi": 43,
-      "sha256": "09f54a76e7c5804269b97b895ead2b8c2b5161f2ea95f26bbb833d8218358325",
-      "pcmFrames": 68992
+      "frames": 57330,
+      "sha256": "023812559f44a8171fc32fde241a614f4e4a8dbeff96839fafbcd412ffa80875"
     },
     {
-      "file": "bass-48.mp3",
       "instrument": "bass",
       "midi": 48,
-      "sha256": "decea7714f2c8831cf9b3fc16f4779b63413c64317921d901c7fb52e097b88b4",
-      "pcmFrames": 68992
+      "frames": 57330,
+      "sha256": "d76567a8811d54265f2708887f9f7d9badbfbd1a99f7e4c33954bf1b1922b2de"
+    },
+    {
+      "file": "marimba-48.mp3",
+      "instrument": "marimba",
+      "midi": 48,
+      "sha256": "75777407882b562a507a559b2a962513117cba5db0e6eed8021dd47c055471ee",
+      "pcmFrames": 39707
+    },
+    {
+      "file": "marimba-55.mp3",
+      "instrument": "marimba",
+      "midi": 55,
+      "sha256": "bd700fe87364642498124cd3e46ce996d1bd12ab7e2cebc12aecce03f7d35a6b",
+      "pcmFrames": 39707
+    },
+    {
+      "file": "marimba-60.mp3",
+      "instrument": "marimba",
+      "midi": 60,
+      "sha256": "2f1382b9a79050de0be336fc53689ba246f5e516ce81c02f28a0e39e8d1e98f6",
+      "pcmFrames": 39707
+    },
+    {
+      "file": "marimba-67.mp3",
+      "instrument": "marimba",
+      "midi": 67,
+      "sha256": "51060f991a84dd895b38cdb7dd9757b6f50cffbb02945f9b72cdc96a951c39e9",
+      "pcmFrames": 39707
+    },
+    {
+      "file": "marimba-72.mp3",
+      "instrument": "marimba",
+      "midi": 72,
+      "sha256": "7a38fcba7fb5ead5225e6322891b92c3ab3e2083997b78299f75b6f8b928ec2f",
+      "pcmFrames": 39707
+    },
+    {
+      "file": "bell-60.mp3",
+      "instrument": "bell",
+      "midi": 60,
+      "sha256": "5af8fb4bb8ff107f38defb5126534387c17eef2c06f8e92fcafa6b09c76cd84a",
+      "pcmFrames": 44117
+    },
+    {
+      "file": "bell-67.mp3",
+      "instrument": "bell",
+      "midi": 67,
+      "sha256": "027205903f41241ac2fdef9c06b0e3392bd1b2b892eb616ba6137f558b0f6d43",
+      "pcmFrames": 44117
+    },
+    {
+      "file": "bell-72.mp3",
+      "instrument": "bell",
+      "midi": 72,
+      "sha256": "da6f2cfd5f242cda13165401525924c6378c4739920479c42a096c352c9e160b",
+      "pcmFrames": 44117
+    },
+    {
+      "file": "bell-79.mp3",
+      "instrument": "bell",
+      "midi": 79,
+      "sha256": "498c37842747b57a71598a9b5496c5bd70d89c844663371e597be230734ad0cd",
+      "pcmFrames": 44117
     }
   ]
 }

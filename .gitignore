@@ -16,8 +16,13 @@ output/
 *.key
 .credentials.yaml
 
+# Local release/sample tools; not part of the skill package
+tools/
+
 # Generated files and caches
 dist/
+# WorkBuddy 发布包（根目录平铺），构建产物不入库
+html-to-video-*-workbuddy.zip
 build/
 *.exe
 *.spec.bak

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import '../templates/captions.js';
 import { sampleFrames } from '../scripts/lib-project.mjs';
@@ -27,6 +28,38 @@ test('字幕 SRT/JSON 往返、多行、重叠及结束边界一致', () => {
   assert.throws(() => C.parseSrt('1\n00:61:00,000 --> 00:62:00,000\nx'));
   const samples = sampleFrames({ frames: 90, fps: 30, duration: 3, chapters: [], captions: [{ start: 1, end: 2 }] });
   for (const n of [29, 30, 59, 60]) assert.ok(samples.includes(n));
+});
+test('模板全屏复用底部控制条，窗口与全屏样式保持一致', () => {
+  const html = fs.readFileSync(path.join(root, 'templates/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'templates/player.css'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'templates/runtime.js'), 'utf8');
+  assert.ok(!html.includes('fs-scrubber'), '全屏不应再有第二套控制条');
+  assert.ok(html.includes('<section id="controls" aria-label="播放控制">'));
+  assert.ok(css.includes('#controls{display:flex;align-items:center;gap:10px;margin-top:14px;padding:8px 12px;background:rgba(255,255,255,.82);border:1px solid #d5dde8;border-radius:10px}'), '控制条在窗口态就应有统一卡片样式');
+  assert.ok(css.includes('#player:fullscreen .toolbar,#player:fullscreen #chapters,#player:fullscreen #status,#player:fullscreen .hint{display:none}'));
+  assert.ok(!css.includes('#player:fullscreen #controls{display:none'));
+  assert.ok(css.includes('#player:fullscreen #controls{position:absolute;left:50%;bottom:max(16px'));
+  assert.ok(css.includes('#player:fullscreen #controls.is-visible{opacity:1;visibility:visible'));
+  assert.ok(css.includes('#player:fullscreen #viewport{position:absolute;inset:0'));
+  assert.ok(!css.includes('#fs-'), '不应保留第二套浮条样式');
+  assert.match(js, /const controls = document\.getElementById\('controls'\)/);
+  assert.match(js, /function showControls\(\)/);
+  assert.match(js, /controls\.addEventListener\('pointerenter'/);
+  assert.match(js, /syncFullscreenButton/);
+  assert.match(js, /'退出全屏'/);
+  assert.match(js, /document\.addEventListener\('fullscreenchange'/);
+  assert.ok(!js.includes('fs-scrubber'));
+});
+test('模板占位参数未替换时可直接双击预览', () => {
+  const source = fs.readFileSync(path.join(root, 'templates/project.js'), 'utf8');
+  const sandbox = { window: {} };
+  vm.runInNewContext(source, sandbox, { timeout: 1000 });
+  const project = sandbox.window.VIDEO_PROJECT;
+  assert.equal(project.title, 'HTML 视频模板');
+  assert.equal(project.defaultFormat, 'landscape');
+  assert.deepEqual([...project.formats], ['landscape']);
+  assert.equal(project.fps, 30);
+  assert.equal(project.duration, 8);
 });
 test('字幕转换可直接加载到 file:// 项目，拒绝覆盖输出', () => {
   const dir = temp();

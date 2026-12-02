@@ -1,11 +1,18 @@
 // 只替换这个文件即可创作；DOM / SVG / Canvas 都能放在同一个 stage 内。
 (function () {
   let canvas, g, scene;
+  // init.mjs 会替换这四个占位符；直接双击模板时退回演示参数，方便先预览播放器。
+  const template = { title: '__TITLE__', format: '__FORMAT__', fps: '__FPS__', duration: '__DURATION__' };
+  const replaced = value => !/^__[A-Z_]+__$/.test(String(value));
+  const title = replaced(template.title) ? template.title : 'HTML 视频模板';
+  const format = replaced(template.format) ? template.format : 'landscape';
+  const fps = replaced(template.fps) ? Number(template.fps) : 30;
+  const duration = replaced(template.duration) ? Number(template.duration) : 8;
   window.VIDEO_PROJECT = {
-    title: '__TITLE__',
-    defaultFormat: '__FORMAT__',
-    formats: ['__FORMAT__'],
-    fps: __FPS__, duration: __DURATION__,
+    title,
+    defaultFormat: format,
+    formats: [format],
+    fps, duration,
     chapters: [{ at: 0, title: '开场' }, { at: 4, title: '时间驱动画面' }],
     // cues 使用绝对秒数；可改用由 captions.mjs 导入的 window.VIDEO_CAPTIONS。
     captions: { cues: [{ start: 0.6, end: 3.8, text: '先在 HTML 中查看效果，确认后再导出。' }] },
@@ -14,7 +21,7 @@
       stage.append(canvas);
       g = canvas.getContext('2d', { willReadFrequently: new URLSearchParams(location.search).get('export') === '1' });
       scene = VideoComponents.create(stage, { width, height });
-      scene.counter({ start: 4, end: __DURATION__, from: 0, to: 100, suffix: '%', label: '每一帧都可准确定位', fontSize: 100, rect: { x: 0.32, y: 0.64, width: 0.6, height: 0.2 } });
+      scene.counter({ start: 4, end: duration, from: 0, to: 100, suffix: '%', label: '每一帧都可准确定位', fontSize: 100, rect: { x: 0.32, y: 0.64, width: 0.6, height: 0.2 } });
       await scene.ready();
     },
     render(t, { width: w, height: h, format }) {

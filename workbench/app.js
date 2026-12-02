@@ -8,7 +8,10 @@
   function message(text, error = false) { $('status').textContent = text; $('status').classList.toggle('error', error); }
   function controlsFromConfig() {
     const c = state.config;
-    for (const key of ['preset','bpm','duration','key','mode','seed','soundEngine']) $(key).value = c[key];
+    for (const key of ['preset','bpm','duration','key','mode','seed']) $(key).value = c[key];
+    $('soundEngine').value = (c.soundEngine === 'synthetic' || c.timbre === 'synth') ? 'synthetic' : 'sampled:' + (c.timbre && c.timbre !== 'auto' ? c.timbre : 'piano');
+    $('motifPreset').value = c.motif && M.MOTIFS[c.motif] ? c.motif : 'custom';
+    $('motif-note').textContent = M.MOTIFS[c.motif] ? M.MOTIFS[c.motif].note : '自定义音级';
     for (const key of ['energy','variation','space']) { $(key).value = Math.round(c[key] * 100); $(key + '-value').textContent = Math.round(c[key] * 100) + '%'; }
     $('motif').value = c.motifDegrees.join(', ');
     for (const t of M.TRACKS) { const input = $('gain-' + t.id); if (input) { input.value = Math.round(c.mix[t.id] * 100); $('gain-value-' + t.id).textContent = input.value + '%'; } }
@@ -18,10 +21,16 @@
   }
   function readControls() {
     const c = { ...state.config };
-    for (const key of ['preset','mode','soundEngine']) c[key] = $(key).value;
+    for (const key of ['preset','mode']) c[key] = $(key).value;
+    const eng = $('soundEngine').value;
+    c.soundEngine = eng === 'synthetic' ? 'synthetic' : 'sampled';
+    c.timbre = eng === 'synthetic' ? 'auto' : eng.split(':')[1];
+    c.motif = $('motifPreset').value;
     for (const key of ['bpm','duration','key','seed']) c[key] = Number($(key).value);
     for (const key of ['energy','variation','space']) c[key] = Number($(key).value) / 100;
-    c.motifDegrees = $('motif').value.split(/[,，\s]+/).filter(Boolean).map(Number);
+    c.motifDegrees = c.motif !== 'custom' && M.MOTIFS[c.motif]
+      ? M.MOTIFS[c.motif].degrees.slice()
+      : $('motif').value.split(/[,，\s]+/).filter(Boolean).map(Number);
     return M.config(c);
   }
   function canvas(id) {
@@ -67,7 +76,7 @@
     $('score-title').replaceChildren(document.createTextNode(M.PRESETS[state.config.preset].label+' '));const tag=document.createElement('span');tag.textContent='原创方案';$('score-title').append(tag);
     $('score-bpm').textContent=state.config.bpm+' BPM';$('score-key').textContent=names[state.config.key]+' '+({minor:'小调',major:'大调',dorian:'多利亚'}[state.config.mode]);$('score-duration').textContent=clock(state.config.duration).slice(0,-2);$('seek').max=state.config.duration;
     $('preset-note').textContent=M.PRESETS[state.config.preset].description;
-    $('engine-label').textContent=state.config.soundEngine==='sampled'?'本地生成 · 采样乐器':'本地生成 · 轻量合成';
+    $('engine-label').textContent = (state.config.soundEngine === 'synthetic' || state.config.timbre === 'synth') ? '本地生成 · 轻量合成' : '本地生成 · ' + ({ piano: '采样钢琴', marimba: '采样木琴', bell: '采样钟琴' }[state.config.timbre] || '采样乐器');
     document.querySelectorAll('[data-compare]').forEach(b=>{const selected=b.dataset.compare===state.config.motifMode;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});
     draw();
   }
@@ -107,9 +116,13 @@
     timer=setInterval(()=>{const t=now(),s=state.score.sections[state.selected];if($('loop').checked&&t>=s.end-.025){seek(s.start);return;}if(t>=state.config.duration-.02){pause();state.position=state.config.duration;updatePosition();return;}if(state.videoUrl&&!video.paused&&Math.abs(video.currentTime-t)>.15&&t<video.duration)video.currentTime=t;updatePosition();},50);
   }
   function seek(t) { const resume=state.playing;pause();state.position=Math.max(0,Math.min(state.config.duration,t));if(state.videoUrl&&Number.isFinite($('video').duration))$('video').currentTime=Math.min(state.position,$('video').duration);updatePosition();if(resume)play(); }
+  let mixTimer = 0;
   function updateMix() {
-    const levels=effectiveMix();for(const t of M.TRACKS){const g=state.gains[t.id];if(g)g.gain.setTargetAtTime(levels[t.id],context.currentTime,.02);}
-    if(state.rendered){state.mixed=M.mix(state.rendered,levels);drawWave();}
+    const levels = effectiveMix();
+    for (const t of M.TRACKS) { const g = state.gains[t.id]; if (g) g.gain.setTargetAtTime(levels[t.id], context.currentTime, .02); }
+    // 推子实时改增益；整轨重算与波形重绘防抖，避免拖动时卡顿
+    clearTimeout(mixTimer);
+    mixTimer = setTimeout(() => { if (state.rendered) { state.mixed = M.mix(state.rendered, levels); drawWave(); } }, 140);
   }
   async function generate(autoplay=true,sampleRate=44100) {
     if(state.busy)return;pause();
@@ -132,6 +145,17 @@
       for(const [attr,set] of [['mute',state.muted],['solo',state.solo]]){const b=channel.querySelector('[data-'+attr+']');b.onclick=()=>{if(set.has(t.id))set.delete(t.id);else set.add(t.id);b.setAttribute('aria-pressed',String(set.has(t.id)));updateMix();};}
     }
   }
+  const motifSelect = $('motifPreset');
+  for (const [id, m] of Object.entries(M.MOTIFS)) { const o = document.createElement('option'); o.value = id; o.textContent = m.name + ' · ' + m.scene; motifSelect.append(o); }
+  const custom = document.createElement('option'); custom.value = 'custom'; custom.textContent = '自定义音级'; motifSelect.append(custom);
+  motifSelect.onchange = () => {
+    const m = M.MOTIFS[motifSelect.value];
+    if (m) { $('motif').value = m.degrees.join(', '); $('motif-note').textContent = m.note; }
+    else { $('motif-note').textContent = '自定义音级'; }
+    if (state.busy) return;
+    try { state.config = readControls(); invalidate(); } catch (e) { message(e.message, true); }
+  };
+  $('motif').addEventListener('input', () => { motifSelect.value = 'custom'; $('motif-note').textContent = '自定义音级'; });
   setupMixer();controlsFromConfig();rebuild();
   for(const id of ['bpm','duration','key','mode','motif','seed','energy','variation','space','soundEngine'])$(id).addEventListener(['energy','variation','space'].includes(id)?'input':'change',()=>{if(state.busy)return;try{state.config=readControls();for(const key of ['energy','variation','space'])$(key+'-value').textContent=$(key).value+'%';invalidate();}catch(e){message(e.message,true);}});
   $('preset').onchange=()=>{if(state.busy)return;state.config=M.config({...state.config,...M.PRESETS[$('preset').value],preset:$('preset').value});controlsFromConfig();invalidate();};
@@ -151,3 +175,4 @@
   window.addEventListener('resize',draw);window.addEventListener('beforeunload',()=>{pause();if(state.videoUrl)URL.revokeObjectURL(state.videoUrl);context?.close();});
   window.musicWorkbench={state,generate,play,pause,seek,effectiveMix,applyConfig(input){pause();state.config=M.config(input);controlsFromConfig();invalidate();},downloadWav:()=>M.wav(M.mix(state.rendered,effectiveMix()))};
 })();
+

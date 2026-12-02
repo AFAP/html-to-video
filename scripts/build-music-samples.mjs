@@ -1,6 +1,7 @@
-// 从已下载的明确来源音色生成离线 PCM 数据；不执行上游 JS。
+// 从已下载的明确来源音色生成离线 PCM 数据，并以 gzip+base64 内嵌；不执行上游 JS。
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeSampleBank } from './lib-sample-bank.mjs';
 import { args, allowArgs, main, hash, writeJson } from './lib-cli.mjs';
 import { binaries, run } from './lib-machine.mjs';
 await main(()=>{
@@ -22,7 +23,7 @@ await main(()=>{
     }
     if(Object.keys(bank.instruments[instrument]).length!==select.length)throw Error('缺少采样：'+instrument);
   }
-  fs.mkdirSync(path.dirname(path.resolve(o.out)),{recursive:true});fs.writeFileSync(o.out,'globalThis.MUSIC_SAMPLE_BANK = '+JSON.stringify(bank)+';\n');
+  fs.mkdirSync(path.dirname(path.resolve(o.out)),{recursive:true});const written=writeSampleBank(o.out,bank);
   writeJson(o.out+'.sources.json',{version:1,processing:'Decoded to 22.05kHz mono 16-bit PCM, duration-limited and 50ms tail fade',sources});
-  console.log(`已生成 ${sources.length} 个多音区采样，${fs.statSync(o.out).size} 字节。`);
+  console.log(`已生成 ${sources.length} 个多音区采样，${written.fileBytes} 字节。`);
 });

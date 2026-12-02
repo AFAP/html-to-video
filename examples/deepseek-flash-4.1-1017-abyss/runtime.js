@@ -44,9 +44,25 @@
   document.getElementById('project-title').textContent = meta.title;
   const playButton = document.getElementById('play'), progress = document.getElementById('progress');
   const time = document.getElementById('time');
-  let t = 0, playing = false, starting = false, playToken = 0, raf = 0, busy = false, base = 0, audio = null, audioPromise = null;
+  const controls = document.getElementById('controls');
+  let t = 0, playing = false, starting = false, playToken = 0, raf = 0, busy = false, base = 0, audio = null, audioPromise = null, captions = null;
+  let controlsTimer = 0, controlsHover = false;
   const clamp = v => Math.max(0, Math.min(duration, v));
   const clock = s => `${Math.floor(s / 60).toString().padStart(2, '0')}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
+  const fullscreen = () => !!document.fullscreenElement;
+  function hideControls() {
+    if (controlsHover) return;
+    controls.classList.remove('is-visible');
+  }
+  function settleControls() {
+    clearTimeout(controlsTimer);
+    if (playing && !controlsHover) controlsTimer = setTimeout(hideControls, 2400);
+  }
+  function showControls() {
+    if (!fullscreen()) return;
+    controls.classList.add('is-visible');
+    settleControls();
+  }
   function update() { progress.value = t / duration; time.textContent = `${clock(t)} / ${clock(duration)}`; }
   function fit() {
     if (exporting) return;
@@ -58,6 +74,7 @@
     if (!Number.isFinite(value)) throw Error('render(t) 需要有限数字秒');
     t = clamp(value);
     await P.render(Math.min(t, last), ctx);
+    captions?.render(Math.min(t, last));
     update();
     return t;
   }
@@ -80,6 +97,7 @@
   }
   function pause() {
     ++playToken; starting = false; playing = false; cancelAnimationFrame(raf); audio?.pause(); playButton.textContent = '播放';
+    if (fullscreen()) showControls();
   }
   async function seek(value) {
     pause(); await render(value);
@@ -117,6 +135,7 @@
     if (token !== playToken) { audio?.pause(); return; }
     base = performance.now() - t * 1000;
     starting = false; playing = true; playButton.textContent = '暂停'; raf = requestAnimationFrame(tick);
+    if (fullscreen()) settleControls();
   }
   const api = {
     meta, render, seek, play, pause,
@@ -136,6 +155,12 @@
   api.ready = (async () => {
     await P.setup?.(ctx);
     await P.ready;
+    if (P.captions) {
+      if (!window.VideoCaptions) throw Error('使用字幕轨前请加载 captions.js');
+      captions = window.VideoCaptions.mount(stage, P.captions, ctx);
+      await captions.ready;
+      meta.captions = captions.cues;
+    }
     await render(0);
     await document.fonts.ready;
     await Promise.all(Array.from(stage.querySelectorAll('img')).map(img => img.decode()));
@@ -147,6 +172,9 @@
   playButton.addEventListener('click', () => playing || starting ? pause() : play());
   document.getElementById('restart').addEventListener('click', async () => { await seek(0); await play(); });
   progress.addEventListener('input', () => seek(Number(progress.value) * duration));
+  controls.addEventListener('pointerenter', () => { controlsHover = true; showControls(); });
+  controls.addEventListener('pointerleave', () => { controlsHover = false; settleControls(); });
+  document.addEventListener('pointermove', () => { if (fullscreen()) showControls(); }, { passive: true });
   document.getElementById('mute').addEventListener('click', () => {
     const button = document.getElementById('mute');
     const muted = button.getAttribute('aria-pressed') !== 'true';
@@ -154,10 +182,22 @@
     if (audio) audio.muted = muted;
   });
   if (!P.audio) document.getElementById('mute').hidden = true;
-  document.getElementById('fullscreen').addEventListener('click', async () => {
-    try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.getElementById('player').requestFullscreen(); fit(); }
+  const fullscreenButton = document.getElementById('fullscreen');
+  function syncFullscreenButton() { fullscreenButton.textContent = fullscreen() ? '退出全屏' : '全屏'; }
+  fullscreenButton.addEventListener('click', async () => {
+    try { if (fullscreen()) await document.exitFullscreen(); else await document.getElementById('player').requestFullscreen(); fit(); }
     catch (e) { status.textContent = '全屏不可用：' + e.message; }
   });
+  document.addEventListener('fullscreenchange', () => {
+    clearTimeout(controlsTimer);
+    controlsHover = false;
+    syncFullscreenButton();
+    if (fullscreen()) showControls(); else controls.classList.remove('is-visible');
+    // 进入/退出全屏时 #viewport 的尺寸切换不在同一帧完成，前后各校准一次。
+    fit();
+    requestAnimationFrame(fit);
+  });
+  syncFullscreenButton();
   chapters.forEach(c => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = c.title;
     b.addEventListener('click', () => seek(c.at)); document.getElementById('chapters').append(b);

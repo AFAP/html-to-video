@@ -7,7 +7,7 @@
     <aside class="control-rail">
       <div class="eyebrow">COMPOSE / 创作方向</div><h1>让音乐<br>跟着叙事走。</h1><p class="intro">从一个原创动机出发，听见主题如何展开、变化，再回到落点。</p>
       <div class="field"><label for="preset">配乐方向</label><select id="preset"><option value="cinema">叙事电影 · 空间与推进</option><option value="warm">温暖讲述 · 轻盈与留白</option><option value="pulse">精密电子 · 律动与层次</option></select><p id="preset-note" class="hint"></p></div>
-      <div class="field"><label for="soundEngine">音色</label><select id="soundEngine"><option value="sampled">采样乐器 · 钢琴 / 弦乐 / 贝斯</option><option value="synthetic">轻量合成 · 对比音色</option></select></div>
+      <div class="field"><label for="motifPreset">主题动机</label><select id="motifPreset"></select><p id="motif-note" class="hint"></p></div><div class="field"><label for="soundEngine">音色</label><select id="soundEngine"><option value="sampled:piano">采样 · 钢琴</option><option value="sampled:marimba">采样 · 木琴</option><option value="sampled:bell">采样 · 钟琴</option><option value="synthetic">轻量合成</option></select></div>
       <div class="two-fields"><div class="field"><label for="bpm">速度 <span>BPM</span></label><input id="bpm" type="number" min="60" max="150" value="88"></div><div class="field"><label for="duration">片长 <span>秒</span></label><input id="duration" type="number" min="8" max="120" value="32"></div></div>
       <div class="two-fields"><div class="field"><label for="key">主音</label><select id="key"><option value="0">C</option><option value="1">C♯</option><option value="2" selected>D</option><option value="3">E♭</option><option value="4">E</option><option value="5">F</option><option value="6">F♯</option><option value="7">G</option><option value="8">A♭</option><option value="9">A</option><option value="10">B♭</option><option value="11">B</option></select></div><div class="field"><label for="mode">调式</label><select id="mode"><option value="minor">自然小调</option><option value="major">大调</option><option value="dorian">多利亚</option></select></div></div>
       <div class="field range-field"><label for="energy">推进强度 <output id="energy-value">58%</output></label><input id="energy" type="range" min="0" max="100" value="58"><div class="range-ends"><span>克制</span><span>饱满</span></div></div>
@@ -40,3 +40,4 @@
   </main>
   <script src="score-config.js"></script><script src="sample-bank.js"></script><script src="music-engine.js"></script><script src="app.js"></script>
 </body></html>
+

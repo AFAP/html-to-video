@@ -7,13 +7,15 @@ import { launch } from './lib-chrome.mjs';
 import { htmlFile, openProject, frame, sampleFrames, deterministic } from './lib-project.mjs';
 import { verify } from './lib-verify.mjs';
 import { projectSnapshot, rendererHash, fingerprint, assertResume, validFrame, estimateFrames, acquireLock } from './lib-render-state.mjs';
+import { DEFAULT_JOBS, MAX_JOBS, resolveJobs, planWork, renderFrames } from './lib-parallel.mjs';
 import '../templates/captions.js';
 await main(async () => {
   const o = args(undefined, ['smoke', 'silent', 'resume', 'estimate']);
-  allowArgs(o, ['format', 'out', 'crf', 'preset', 'smoke', 'silent', 'resume', 'estimate']);
-  if (o._.length !== 1) throw Error('用法：node scripts/export.mjs <项目或HTML> [--format portrait] [--smoke] [--out 目录] [--silent] [--estimate|--resume]');
+  allowArgs(o, ['format', 'out', 'crf', 'preset', 'jobs', 'smoke', 'silent', 'resume', 'estimate']);
+  if (o._.length !== 1) throw Error('用法：node scripts/export.mjs <项目或HTML> [--format portrait] [--smoke] [--out 目录] [--silent] [--jobs 4] [--estimate|--resume]');
   if (o.estimate && o.resume) throw Error('--estimate 与 --resume 不同时使用');
   const file = htmlFile(o._[0]), mode = format(o.format);
+  const jobs = resolveJobs(o.jobs === undefined ? undefined : number(o.jobs, DEFAULT_JOBS, 1, MAX_JOBS, 'jobs'));
   const crf = number(o.crf, 18, 0, 35, 'crf'), preset = o.preset || 'medium';
   if (!['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow'].includes(preset)) throw Error('不支持的 preset');
   const env = doctor();
@@ -56,12 +58,14 @@ await main(async () => {
     const timings = [], points = [...new Set([0, Math.floor(count / 4), Math.floor(count / 2), Math.floor(count * 3 / 4), count - 1])];
     for (const n of points) { abort(); const started = performance.now(), bytes = await frame(p, n); timings.push({ ms: performance.now() - started, bytes: bytes.length }); }
     const estimate = estimateFrames(timings, count, count - reusable.size);
+    const effectiveJobs = Math.max(1, Math.min(jobs, count - reusable.size));
+    estimate.jobs = effectiveJobs; estimate.parallelSeconds = Math.ceil(estimate.renderSeconds / effectiveJobs);
     let diskPath = out;
     while (!fs.existsSync(diskPath)) diskPath = path.dirname(diskPath);
     const disk = fs.statfsSync(diskPath), freeBytes = Number(disk.bavail) * Number(disk.bsize);
     const requiredBytes = Math.ceil(estimate.remainingFrameBytes * 1.25 + (audio ? count / p.meta.fps * 48000 * 4 : 0) + 16 * 1024 * 1024);
     Object.assign(estimate, { requiredBytes, freeBytes, note: '抽样估算仅包含逐帧渲染；编码和验收另计，复杂镜头会影响实际耗时。' });
-    console.log(`预计渲染剩余约 ${Math.ceil(estimate.renderSeconds)} 秒；需预留约 ${Math.ceil(requiredBytes / 1048576)} MiB，编码和验收另计。`);
+    console.log(`预计渲染剩余约 ${estimate.parallelSeconds} 秒（${effectiveJobs} 路并行）；需预留约 ${Math.ceil(requiredBytes / 1048576)} MiB，编码和验收另计。`);
     if (o.estimate) { console.log(JSON.stringify(estimate, null, 2)); return; }
     if (requiredBytes > freeBytes) throw Error('磁盘可用空间不足，请更换输出磁盘或清理空间');
     manifest.estimate = estimate; manifest.reusedFrames = reusable.size; checkpoint();
@@ -91,18 +95,22 @@ await main(async () => {
       fs.writeFileSync(path.join(out, 'captions.srt'), globalThis.VideoCaptions.toSrt(cues)); fs.writeFileSync(path.join(out, 'captions.vtt'), globalThis.VideoCaptions.toVtt(cues));
     }
     manifest.status = 'rendering'; checkpoint();
-    const sampleSet = new Set(samples), started = performance.now(); let rendered = 0;
-    for (let n = 0; n < count; n++) {
-      abort(); const name = frameName(n), target = path.join(out, 'frames', name);
-      if (!reusable.has(n)) { const bytes = await frame(p, n); fs.writeFileSync(target + '.tmp', bytes); fs.renameSync(target + '.tmp', target); manifest.frameHashes[n] = hash(bytes); rendered++; }
-      if (sampleSet.has(n)) fs.copyFileSync(target, path.join(out, 'samples', name));
-      if (n % 30 === 0 || n === count - 1) {
-        checkpoint(); const seconds = rendered ? (performance.now() - started) / 1000 / rendered * Math.max(0, count - reusable.size - rendered) : 0;
-        console.log(`逐帧 ${n + 1}/${count} · 已复用 ${reusable.size} · 渲染剩余约 ${Math.ceil(seconds)} 秒`);
+    const { todo, ranges } = planWork(count, reusable, jobs), remaining = todo.length;
+    if (ranges.length > 1) console.log(`并行渲染：${ranges.length} 个独立浏览器实例，待渲染 ${remaining} 帧`);
+    let started = performance.now(), rendered = 0;
+    const onFrame = (n, digest) => {
+      manifest.frameHashes[n] = digest; rendered++;
+      if (rendered === 1 || rendered % 30 === 0 || rendered === remaining) {
+        checkpoint(); abort();
+        const seconds = (performance.now() - started) / 1000 / rendered * Math.max(0, remaining - rendered);
+        console.log(`逐帧 ${rendered}/${count} · 已复用 ${reusable.size} · 渲染剩余约 ${Math.ceil(seconds)} 秒`);
       }
-    }
+    };
+    const pool = await renderFrames({ primary: p, todo, file, mode, framesDir: path.join(out, 'frames'), frameName, ranges, reference: checks.length ? { n: checks[0].frame, sha256: checks[0].sha256 } : null, isStopped: () => stopped, onReady: () => { started = performance.now(); }, onFrame });
+    manifest.jobs = pool.workers || 1; checkpoint(); abort();
     for (let n = 0; n < count; n++) if (!validFrame(path.join(out, 'frames', frameName(n)), manifest.frameHashes[n], p.meta.width, p.meta.height)) throw Error('缺失或损坏帧：' + n);
     if ((await projectSnapshot(path.dirname(file), out)).sha256 !== snapshot.sha256) throw Error('导出期间源项目发生变化，请重新预览并使用新输出目录');
+    for (const n of samples) fs.copyFileSync(path.join(out, 'frames', frameName(n)), path.join(out, 'samples', frameName(n)));
     manifest.samples = samples.map(n => ({ frame: n, file: 'samples/' + frameName(n) })); abort();
     const tempMovie = path.join(out, `video-${Date.now()}-${process.pid}.partial.mp4`);
     const ffargs = ['-hide_banner', '-loglevel', 'error', '-n', '-framerate', String(p.meta.fps), '-start_number', '0', '-i', path.join(out, 'frames', 'frame-%06d.png')];

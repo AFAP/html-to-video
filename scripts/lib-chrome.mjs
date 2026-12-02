@@ -42,7 +42,10 @@ export async function launch() {
       if (spawnError) throw spawnError;
       if (proc.exitCode !== null) throw Error('浏览器提前退出：' + proc.exitCode);
       if (fs.existsSync(portFile)) {
-        const lines = fs.readFileSync(portFile, 'utf8').trim().split(/\r?\n/);
+        // 并行启动多个实例时，Chrome 可能正写这个文件，读失败就等下一轮。
+        let text = '';
+        try { text = fs.readFileSync(portFile, 'utf8'); } catch { text = ''; }
+        const lines = text.trim().split(/\r?\n/);
         if (lines[0] && lines[1]) { endpoint = `ws://127.0.0.1:${lines[0]}${lines[1]}`; break; }
       }
       await sleep(100);

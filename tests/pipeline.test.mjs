@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format, args, inside } from '../scripts/lib-cli.mjs';
 import { sampleFrames } from '../scripts/lib-project.mjs';
+import { resolveJobs, planWork, DEFAULT_JOBS } from '../scripts/lib-parallel.mjs';
 import { binaries } from '../scripts/lib-machine.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 test('参数拒绝无效画幅、缺失值与目录逃逸', () => {
@@ -21,6 +22,18 @@ test('抽样覆盖章节切点两侧，冒烟不会借用全片的帧', () => {
   const samples = sampleFrames(meta);
   for (const n of [0, 1079, 149, 150, 151, 329, 330, 331]) assert.ok(samples.includes(n));
   assert.ok(sampleFrames(meta, 60).every(n => n >= 0 && n < 60));
+});
+test('并行路数受限，分片只覆盖待渲染帧且不重不漏', () => {
+  assert.equal(resolveJobs(1), 1);
+  assert.ok(resolveJobs() >= 1 && resolveJobs() <= DEFAULT_JOBS);
+  assert.ok(resolveJobs(99) <= 8);
+  const { todo, ranges } = planWork(10, new Set([0, 2, 3]), 4);
+  assert.deepEqual(todo, [1, 4, 5, 6, 7, 8, 9]);
+  assert.equal(ranges.length, 4);
+  assert.deepEqual(ranges.flat(), todo);
+  assert.equal(new Set(ranges.flat()).size, todo.length);
+  assert.deepEqual(planWork(3, new Set([0, 1, 2]), 4), { todo: [], ranges: [] });
+  assert.equal(planWork(5, new Set(), 8).ranges.length, 5, '待画帧少于路数时按帧数降级');
 });
 test('初始化中文空格目录，已有内容不被覆盖', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'h2v-test-'));

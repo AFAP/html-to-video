@@ -34,7 +34,7 @@
 ## 2. 功能特性
 
 - ✅ 通过简短问题明确受众、时长、画幅、节奏、风格、色系和声音。
-- ✅ HTML 可直接双击打开，支持播放、暂停、拖动、重播与全屏。
+- ✅ HTML 可直接双击打开，支持播放、暂停、拖动、重播与全屏；全屏复用底部控制条，只保留视频画面和一条样式一致的浮动控制条（播放/暂停、拖动进度、退出）。
 - ✅ 支持 DOM/CSS、SVG、Canvas 或混合画面，以绝对秒数计算每一帧。
 - ✅ 支持 `1920×1080` 横屏与 `1080×1920` 竖屏，每次按需制作一个画幅。
 - ✅ 共用画面、音乐与字幕 cue；预览和导出使用同一音轨。
@@ -75,6 +75,8 @@ cd html-to-video
 
 将完整目录导入支持 `SKILL.md` 的 agent 平台，从 [技能入口](SKILL.md) 开始制作。只看示例时，下载仓库后双击 `examples/deepseek-flash-4.1-1017-abyss/index.html`；HTML 播放只需浏览器。
 
+想先检查播放器本身，可直接双击 `templates/index.html`：占位参数未替换时按 `1920×1080 · 30fps · 8 秒` 的演示画面播放；正式项目仍用 `init.mjs` 生成。
+
 初始化需要 Node.js ≥22，自动检查另需 Chrome/Edge。先完成 HTML 并让用户查看效果；确认导出后，再检查 FFmpeg 与 ffprobe：
 
 ```bash
@@ -104,7 +106,7 @@ node scripts/export.mjs my-video --format landscape --out output/my-film
 node scripts/verify.mjs output/my-film
 ```
 
-首次导出使用新的 `--out` 目录。中断且版本未变化时，原命令加 `--resume` 继续；源码、素材或参数改变后重新预览并换新目录。耗时估算只含逐帧渲染，编码与验收另计，详见 [预估与续跑](references/export.md)。确认 `render.json` 的 `status` 为 `complete`、`smoke` 为 `false`，且 `verify-report.json` 的 `ok` 为 `true`，实际播放检查后再交付源项目与 MP4。
+首次导出使用新的 `--out` 目录。逐帧渲染默认 4 路并行（同时开 4 个独立浏览器实例，单路 2.4–3.2 倍吞吐），内存紧张时用 `--jobs 1` 关闭并行。中断且版本未变化时，原命令加 `--resume` 继续；源码、素材或参数改变后重新预览并换新目录。耗时估算只含逐帧渲染，编码与验收另计，详见 [预估与续跑](references/export.md)。确认 `render.json` 的 `status` 为 `complete`、`smoke` 为 `false`，且 `verify-report.json` 的 `ok` 为 `true`，实际播放检查后再交付源项目与 MP4。
 
 竖屏项目将初始化、检查和导出命令中的 `--format landscape` 全部改为 `--format portrait`。只制作选定画幅；另一画幅需要重新布局和验收。
 
@@ -132,7 +134,7 @@ node scripts/mix-audio.mjs my-video/mix.json --out my-video/assets/master.wav
 
 ### 独立配乐工作台
 
-双击 [workbench/index.html](workbench/index.html)，选择叙事电影、温暖讲述或精密电子，调整速度、调性、动机与空间感。内置多音区钢琴、弦乐与贝斯采样，支持切换合成音色作比较。乐谱、段落、实际波形和六个分轨帮助判断每层声音的作用；支持 A/B 对比和本地视频同步试听。音色来源与署名见 [采样许可](workbench/SAMPLES-LICENSE.txt)。
+双击 [workbench/index.html](workbench/index.html)，选择叙事电影、温暖讲述或精密电子，挑一条内置动机（叙述、温暖、推进、发现、灵光、稳健），再选钢琴、木琴、钟琴或合成音色，调整速度、调性与空间感。乐谱、段落、实际波形和六个分轨帮助判断每层声音的作用；支持 A/B 对比和本地视频同步试听。音色来源与署名见 [采样许可](workbench/SAMPLES-LICENSE.txt)。
 
 ```bash
 node scripts/music.mjs init output/my-score --preset cinema --duration 32
@@ -150,6 +152,7 @@ node scripts/music.mjs render path/to/score.json --out path/to/my-video/assets/s
 | `--duration` | `8` 秒 | 初始化片长；创建后在 `project.js` 修改 |
 | `--crf` / `--preset` | `18` / `medium` | 调整 MP4 编码质量与速度 |
 | `--silent` | 关闭 | 明确导出无声版本 |
+| `--jobs` | `4` | 并行渲染路数（1–8，`1` 为串行）；每路一个独立浏览器实例 |
 | `--estimate` | 关闭 | 抽样估算渲染耗时与空间，不生成帧或影片 |
 | `--resume` | 关闭 | 核对版本并续跑同一输出目录 |
 | `CHROME_PATH` | 自动查找 | 指定 Chrome/Edge 可执行文件 |
@@ -183,6 +186,14 @@ npm run test:integration
 
 运行时负责播放与时间定位，项目脚本负责画面，命令行工具负责截图、混音、合成与验收。基础测试无需浏览器；集成测试需要 Chrome/Edge 和 FFmpeg，验证混音波形、两种画幅、字幕、组件、导出及坏帧恢复。测试材料保存在 `.test-output/`。纯 JavaScript 项目无需编译或安装 npm 包。
 
+发布到 WorkBuddy 技能市场前，先同时递增 `SKILL.md` 与 `package.json` 的 `version`（打包脚本会校验一致），再打包：
+
+```bash
+node tools/pack-workbuddy.mjs
+```
+
+WorkBuddy 固定使用**根目录平铺包**：zip 根目录直接是 `SKILL.md`、`references/`、`scripts/`、`templates/`、`workbench/` 和 `LICENSE`，只生成这一种平铺包，不再提供 `--prefix`/folder 版。脚本会校验必填 frontmatter、版本一致性、`@references/` 引用、`SKILL.md` 位于 zip 根目录、系统元数据文件，以及**解压后 3 MB（3,145,728 字节）**与 zip 3 MB 上限，输出 `dist/html-to-video-<version>-workbuddy.zip`。发布包是构建产物，已加入 `.gitignore`，不要提交。
+
 ## 10. 相关文档
 
 - [技能入口与制作规范](SKILL.md)
@@ -204,3 +215,4 @@ npm run test:integration
 ## 11. License
 
 [MIT](LICENSE) © 2026 AFAP。第三方素材与商标按各自许可和使用条件处理。
+

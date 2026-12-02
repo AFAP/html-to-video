@@ -86,9 +86,6 @@ body.export #player{max-width:none;margin:0}
 body.export #viewport{display:block;height:auto;min-height:0;margin:0;background:none;border:0;border-radius:0;overflow:visible;box-shadow:none}
 body.export #stage{transform:none!important;margin:0;box-shadow:none}
 body.export .toolbar,body.export #controls,body.export #chapters,body.export #status,body.export .hint{display:none}
-#player:fullscreen{background:#04060a;padding:20px;color:white;display:flex;flex-direction:column;justify-content:center}
-#player:fullscreen #viewport{flex:1;margin-top:0}
-#player:fullscreen #status,#player:fullscreen .hint{color:var(--dim)}
 @media(max-width:720px){
   body{padding:12px}
   .toolbar{flex-wrap:wrap;gap:8px}
@@ -99,3 +96,11 @@ body.export .toolbar,body.export #controls,body.export #chapters,body.export #st
   #viewport{height:64vh}
   button{padding:8px 10px}
 }
+
+/* 全屏：画面铺满；底部控制条复用窗口预览的 #controls，只改变浮层位置与显隐 */
+#player:fullscreen{background:#04060a;padding:0;display:block}
+#player:fullscreen .toolbar,#player:fullscreen #chapters,#player:fullscreen #status,#player:fullscreen .hint{display:none}
+#player:fullscreen #viewport{position:absolute;inset:0;height:auto;min-height:0;margin:0;background:#000;border:0;border-radius:0;box-shadow:none}
+#player:fullscreen #stage{box-shadow:none}
+#player:fullscreen #controls{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));z-index:5;width:min(92%,920px);margin:0;transform:translate(-50%,10px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,transform .22s ease,visibility .22s}
+#player:fullscreen #controls.is-visible{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}

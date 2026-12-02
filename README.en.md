@@ -34,7 +34,7 @@ Brief and assets → Storyboard and timeline → HTML project
 ## 2. Features
 
 - ✅ Clarify audience, duration, format, pacing, style, palette, and audio with a short creative brief.
-- ✅ Open HTML directly, with playback, pause, seeking, replay, and fullscreen controls.
+- ✅ Open HTML directly, with playback, pause, seeking, replay, and fullscreen; fullscreen reuses the same bottom control bar, showing only the video and a matching floating bar for playback, seeking, and exit.
 - ✅ Use DOM/CSS, SVG, Canvas, or a combination; compute each frame from absolute time.
 - ✅ Support `1920×1080` landscape and `1080×1920` portrait, one requested format at a time.
 - ✅ Share visual, music, and caption cues; use the same soundtrack for preview and export.
@@ -75,6 +75,8 @@ cd html-to-video
 
 Import the complete directory into an agent platform that supports `SKILL.md`, then start with the [skill instructions](SKILL.md). To watch the example, download the repository and open `examples/deepseek-flash-4.1-1017-abyss/index.html`. HTML playback only needs a browser.
 
+To inspect the player shell itself, open `templates/index.html` directly: un-replaced placeholders fall back to a `1920×1080 · 30fps · 8s` demo. Real projects are still created with `init.mjs`.
+
 Initialization needs Node.js ≥22; automated HTML checks also need Chrome/Edge. Let the user review the HTML first. After export approval, check FFmpeg and ffprobe:
 
 ```bash
@@ -104,7 +106,7 @@ node scripts/export.mjs my-video --format landscape --out output/my-film
 node scripts/verify.mjs output/my-film
 ```
 
-Use a fresh `--out` directory for a new export. After interruption, add `--resume` to the original command if the source, assets, parameters, and environment are unchanged. Otherwise review the updated HTML and use a new directory. Estimates cover frame rendering; encoding and verification take additional time. See [estimates and recovery](references/export.md). Deliver after `render.json` reports `status: complete` and `smoke: false`, `verify-report.json` reports `ok: true`, and playback has been reviewed.
+Use a fresh `--out` directory for a new export. Frame rendering runs four ways in parallel by default (four independent browser instances, 2.4–3.2× single-instance throughput); use `--jobs 1` when memory is tight. After interruption, add `--resume` to the original command if the source, assets, parameters, and environment are unchanged. Otherwise review the updated HTML and use a new directory. Estimates cover frame rendering; encoding and verification take additional time. See [estimates and recovery](references/export.md). Deliver after `render.json` reports `status: complete` and `smoke: false`, `verify-report.json` reports `ok: true`, and playback has been reviewed.
 
 For portrait projects, replace `--format landscape` with `--format portrait` in initialization, checking, and export commands. Create only the selected format; another format needs its own layout and verification.
 
@@ -150,6 +152,7 @@ Save a configuration in the workbench, then render the same arrangement to 48kHz
 | `--duration` | `8` seconds | Initial duration; edit `project.js` afterward |
 | `--crf` / `--preset` | `18` / `medium` | Set MP4 encoding quality and speed |
 | `--silent` | Off | Explicitly export without audio |
+| `--jobs` | `4` | Parallel rendering lanes, 1–8 (`1` = serial); each lane uses its own browser instance |
 | `--estimate` | Off | Sample rendering time and disk usage without producing frame files or MP4 |
 | `--resume` | Off | Validate the project version and continue in the same output directory |
 | `CHROME_PATH` | Auto-detected | Path to the Chrome/Edge executable |
@@ -182,6 +185,14 @@ npm run test:integration
 ```
 
 The runtime handles playback and seeking; command-line tools mix, capture, encode, and verify. Unit tests do not need a browser. Integration tests require Chrome/Edge and FFmpeg and cover audio waveforms, both layouts, captions, components, export, and frame recovery. Test artifacts stay in `.test-output/`. No compilation or npm package installation is required.
+
+Before publishing to the WorkBuddy skill marketplace, bump `version` in both `SKILL.md` and `package.json` (the packer checks they match), then run:
+
+```bash
+node tools/pack-workbuddy.mjs
+```
+
+WorkBuddy always uses the **flat package**: `SKILL.md`, `references/`, `scripts/`, `templates/`, `workbench/`, and `LICENSE` sit directly at the zip root; only this flat package is produced, and `--prefix`/folder variants are no longer supported. The packer validates the required frontmatter, version consistency, `@references/` links, a root `SKILL.md`, system metadata, and the 3 MB uncompressed (3,145,728 bytes) and zip limits, and writes `dist/html-to-video-<version>-workbuddy.zip`. The package is a build artifact covered by `.gitignore`; do not commit it.
 
 ## 10. Documentation
 
