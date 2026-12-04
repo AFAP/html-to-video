@@ -13,7 +13,10 @@
     <div id="viewport"><div id="stage" aria-label="视频画面"></div></div>
     <section id="controls" aria-label="播放控制">
       <button id="play" type="button">播放</button><button id="restart" type="button">重播</button>
-      <input id="progress" type="range" min="0" max="1" step="0.001" value="0" aria-label="播放进度">
+      <div class="scrubber">
+        <input id="progress" type="range" min="0" max="1" step="0.001" value="0" aria-label="播放进度">
+        <input id="progress-position" type="range" min="0" max="1" step="0.001" value="0" aria-hidden="true" tabindex="-1" inert>
+      </div>
       <output id="time">00:00 / 00:00</output><button id="mute" type="button">静音</button><button id="fullscreen" type="button">全屏</button>
     </section>
     <div id="chapters" aria-label="章节"></div>

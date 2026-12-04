@@ -63,6 +63,148 @@ test('真实混音验证起点、循环、旁白避让及淡出', () => {
   assert.equal(info.streams[0].codec_name, 'aac'); assert.ok(Math.abs(Number(info.streams[0].duration) - 5) < 0.1);
   console.log('混音波形测试通过：' + assets);
 });
+test('内嵌 MP4 预览的异步定位', { timeout: 30000 }, async t => {
+  const project = path.join(work, 'embedded-video');
+  cli('scripts/init.mjs', project, '--duration', '5');
+  fs.copyFileSync(path.join(root, 'references/embedded-video.js'), path.join(project, 'project.js'));
+  fs.mkdirSync(path.join(project, 'assets'));
+  run(binaries().ffmpeg, [
+    '-v', 'error',
+    '-f', 'lavfi', '-i', 'color=c=red:s=64x36:r=30:d=0.5',
+    '-f', 'lavfi', '-i', 'color=c=lime:s=64x36:r=30:d=1',
+    '-f', 'lavfi', '-i', 'color=c=blue:s=64x36:r=30:d=3.5',
+    '-filter_complex', '[0:v][1:v][2:v]concat=n=3:v=1:a=0',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(project, 'assets/clip.mp4')
+  ]);
+  const browser = await launch();
+  async function preview() {
+    const { page, rect } = await openProject(browser, path.join(project, 'index.html'), 'landscape', false);
+    await page.eval(() => {
+      const media = document.querySelector('#stage video');
+      const slider = document.getElementById('progress');
+      window.mediaSeeks = [];
+      media.addEventListener('seeking', () => window.mediaSeeks.push(media.currentTime));
+      window.holdSeeked = () => new Promise(resolve => {
+        function hold(event) {
+          if (!event.isTrusted) return;
+          event.stopImmediatePropagation();
+          media.removeEventListener('seeked', hold, true);
+          resolve();
+        }
+        media.addEventListener('seeked', hold, true);
+      });
+      window.releaseSeeked = () => media.dispatchEvent(new Event('seeked'));
+      window.scrub = seconds => {
+        slider.value = seconds / window.video.meta.duration;
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      window.previewFrame = () => ({
+        caption: document.querySelector('[data-video-captions]').textContent,
+        timecode: document.getElementById('time').textContent,
+        time: window.video.state.time,
+        progress: Number(document.getElementById('progress-position').value)
+      });
+      window.waitForRender = async () => {
+        while (window.video.state.busy) await new Promise(requestAnimationFrame);
+      };
+    });
+    return { page, rect };
+  }
+  async function assertFrame({ page, rect }, seconds, caption, channel) {
+    const state = await page.eval(() => window.previewFrame());
+    assert.deepEqual(state, { caption, timecode: `00:0${seconds} / 00:05`, time: seconds, progress: seconds / 5 });
+    // file:// 视频让项目画布不可直接读回，采样实际浏览器截图。
+    const screenshot = await page.screenshot(rect);
+    const pixel = await page.eval(async encoded => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${encoded}`;
+      await image.decode();
+      const sample = document.createElement('canvas');
+      sample.width = sample.height = 1;
+      const ctx = sample.getContext('2d');
+      ctx.drawImage(image, Math.floor(image.width / 2), Math.floor(image.height / 2), 1, 1, 0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    }, screenshot.toString('base64'));
+    assert.ok(pixel.every((value, i) => i === 3 ? value === 255 : i === channel ? value > 200 : value < 30), `第 ${seconds} 秒的素材像素：${pixel}`);
+    return screenshot;
+  }
+  try {
+    await t.test('seeked 延迟 600 毫秒时保留完整画面', async () => {
+      const { page, rect } = await preview();
+      const initial = await page.eval(() => window.previewFrame());
+      const screenshot = await assertFrame({ page, rect }, 0, '开场', 0);
+      await page.eval(async () => {
+        const held = window.holdSeeked();
+        window.scrub(1);
+        await held;
+        await new Promise(resolve => setTimeout(resolve, 600));
+      });
+      assert.deepEqual(await page.eval(() => window.previewFrame()), initial);
+      assert.deepEqual(await page.screenshot(rect), screenshot, '等待期间可见画面应与提交的完整帧一致');
+      await page.eval(() => { window.releaseSeeked(); return window.waitForRender(); });
+      await assertFrame({ page, rect }, 1, '中段', 1);
+      assert.deepEqual(page.errors, []);
+    });
+    await t.test('连续拖动只提交最后一次定位的画面和时间码', async () => {
+      const { page, rect } = await preview();
+      const initial = await page.eval(() => window.previewFrame());
+      const screenshot = await page.screenshot(rect);
+      await page.eval(async () => {
+        const held = window.holdSeeked();
+        window.scrub(1);
+        await held;
+        window.scrub(1.5);
+        window.scrub(2);
+      });
+      assert.deepEqual(await page.eval(() => window.mediaSeeks), [1], '定位任务应串行执行');
+      const waiting = await page.eval(async () => {
+        const held = window.holdSeeked();
+        window.releaseSeeked();
+        await held;
+        return window.previewFrame();
+      });
+      assert.deepEqual(waiting, initial, '第 1 秒的过期帧完成后仍应保留原画面');
+      assert.deepEqual(await page.screenshot(rect), screenshot);
+      await page.eval(() => { window.releaseSeeked(); return window.waitForRender(); });
+      await assertFrame({ page, rect }, 2, '结尾', 2);
+      assert.deepEqual(await page.eval(() => window.mediaSeeks), [1, 2], '跳过还在队列中的中间请求');
+      assert.deepEqual(page.errors, []);
+    });
+    await t.test('鼠标拖回原进度时取消尚在等待的定位', async () => {
+      const { page, rect } = await preview();
+      const { left, width, y } = await page.eval(() => {
+        const bounds = document.getElementById('progress').getBoundingClientRect();
+        window.dragSeeked = window.holdSeeked();
+        return { left: bounds.left, width: bounds.width, y: bounds.top + bounds.height / 2 };
+      });
+      await page.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: left + 7, y, button: 'left', buttons: 1, clickCount: 1 });
+      await page.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: left + width * 0.35, y, button: 'left', buttons: 1 });
+      await page.eval(() => window.dragSeeked);
+      await page.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: left + 7, y, button: 'left', buttons: 1 });
+      await page.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: left + 7, y, button: 'left', clickCount: 1 });
+      await page.eval(() => { window.releaseSeeked(); return window.waitForRender(); });
+      await assertFrame({ page, rect }, 0, '开场', 0);
+      assert.deepEqual(page.errors, []);
+    });
+    await t.test('定位超时报错并保留画面，之后仍可定位', async () => {
+      const { page, rect } = await preview();
+      const initial = await page.eval(() => window.previewFrame());
+      const screenshot = await page.screenshot(rect);
+      const message = await page.eval(async () => {
+        const held = window.holdSeeked();
+        const result = window.video.seek(1).then(() => '', e => e.message);
+        await held;
+        return result;
+      });
+      assert.match(message, /seeked 超时/);
+      assert.deepEqual(await page.eval(() => window.previewFrame()), initial);
+      assert.deepEqual(await page.screenshot(rect), screenshot);
+      await page.eval(() => window.video.seek(2));
+      await assertFrame({ page, rect }, 2, '结尾', 2);
+      assert.deepEqual(page.errors, []);
+    });
+  } finally { await browser.close(); }
+});
 test('两种画幅的组件与字幕、预估、导出、坏帧恢复及版本拒绝', { timeout: 240000 }, async () => {
   for (const mode of ['landscape', 'portrait']) {
     const project = path.join(work, mode), out = path.join(work, mode + '-smoke');

@@ -5,7 +5,7 @@ display_name_en: HTML Video Creator
 description: 用 HTML、CSS、SVG 或 Canvas 制作介绍视频、科普动画、动态演示和宣传短片，或将已有网页动画导出为 MP4；需要配乐时用内置引擎生成原创背景音乐。先交付可直接播放的 HTML 供用户查看效果，确认后再逐帧导出视频。
 description_zh: 用代码制作可直接播放、暂停和拖动的 HTML 视频，支持全高清横屏、竖屏、字幕与原创配乐。先在浏览器看效果、试听音乐，确认满意后再导出 MP4。
 description_en: Create playable, seekable HTML videos with full-HD landscape or portrait layouts, captions and original scored music. Review the HTML and audition the score first, then export MP4.
-version: 1.7.1
+version: 1.7.2
 author: 阿富
 examples_zh:
   - "把这份销售数据做成 45 秒的横屏数据汇报，重点讲清同比变化和三个关键指标，先给我 HTML 预览。"
@@ -116,7 +116,7 @@ examples_en:
 - **同一个时间入口**：实时播放、拖动和导出最终都调用 `VIDEO_PROJECT.render(t, context)`。时间单位为秒；第 `n` 帧是 `n / fps`，`n = 0…N-1`。总帧数 `N = ceil(duration × fps)`，有效片长 `N / fps`；不额外生成 `t = duration` 的尾帧。
 - **可任意跳转**：先画 10 秒、再画 2 秒、再画 10 秒，10 秒画面应一致。不要依赖“上一帧加多少”、真实时钟或临时随机数；随机轨迹在初始化时用固定 seed 生成，或直接由时间和 seed 求值。
 - **自由选择画面技术**：DOM/CSS、SVG、Canvas 可以混用。CSS / Web Animations 必须暂停自动推进，由 `t` 设置进度；粒子和后期也要可定位。`setInterval`、CSS 自动 animation、GIF 和自动播放的视频不能绕过时间入口。
-- **先就绪再截图**：外部图片、字体、SVG 和媒体要变成本地资源。初始资源由 `setup`、`ready` 和 `document.fonts.ready` 等待；动态资源由 `render` 返回 Promise 并等待完成。缺图、缺脚本、脚本异常或在线依赖会使检查失败。
+- **先就绪再提交整帧**：外部图片、字体、SVG 和媒体要变成本地资源。初始资源由 `setup`、`ready` 和 `document.fonts.ready` 等待。内嵌视频等异步素材按[渲染契约](references/rendering-contract.md#嵌入图片字体和视频)在离屏准备整帧，由运行时与字幕、进度一起提交。缺图、缺脚本、脚本异常或在线依赖会使检查失败。
 - **原始像素导出**：预览可以缩放适应窗口；导出时 `#stage` 位于 `(0,0)`，尺寸恰为 1920×1080 或 1080×1920，DPR=1，画面外的播放器控件不进入截图。
 - **按选定画幅创作**：只实现和检查本次选定的布局。需要改成另一种画幅时，重新排文字、图形和留白，不以裁切或拉伸代替适配。项目可用 `formats: ['landscape']` 声明只提供的版本；模板支持两种尺寸，不要求每部作品都实现两套。
 - **音频显式声明**：有声音就声明 `audio.src` 或 `audio.synthesize`，预览与导出使用同一音轨。音轨缺失必须报错；没有声明音轨时输出无声视频，不能把静音文件当配音。播放时钟不依赖被浏览器挂起的音频时钟。

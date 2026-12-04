@@ -77,19 +77,22 @@ export async function playbackCheck(browser, file, mode) {
   const { page, meta } = await openProject(browser, file, mode, false);
   const result = await page.eval(async () => {
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    async function waitFor(condition) {
+      const deadline = performance.now() + 5000;
+      while (!condition() && !window.__videoError && performance.now() < deadline) await wait(25);
+      return condition();
+    }
     const v = window.video;
     document.getElementById('play').click();
-    for (let i = 0; i < 160 && !v.state.playing; i++) await wait(50);
-    await wait(350);
-    const moving = v.state.time > 0.1 && v.state.playing;
+    const moving = await waitFor(() => v.state.time > 0.1 && v.state.playing);
     document.getElementById('play').click(); await wait(80);
     const pausedAt = v.state.time; await wait(180);
     const paused = !v.state.playing && v.state.time === pausedAt;
     const slider = document.getElementById('progress'); slider.value = 0.6;
-    slider.dispatchEvent(new Event('input', { bubbles: true })); await wait(80);
-    const scrub = Math.abs(v.state.time - v.meta.duration * 0.6) < 0.01;
-    await v.seek(v.meta.duration); document.getElementById('play').click(); await wait(200);
-    const replay = v.state.playing && v.state.time < 1;
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    const scrub = await waitFor(() => Math.abs(v.state.time - v.meta.duration * 0.6) < 0.01);
+    await v.seek(v.meta.duration); document.getElementById('play').click();
+    const replay = await waitFor(() => v.state.playing && v.state.time < 1);
     v.pause();
     return { moving, paused, scrub, replay };
   });

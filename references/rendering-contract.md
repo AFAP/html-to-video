@@ -44,6 +44,8 @@ window.VIDEO_PROJECT = {
 
 字幕轨由运行时在项目 `render(t)` 后更新，与画面使用同一时间入口。接口详见 [音轨与字幕](audio.md)；可复用的 DOM 动效见 [画面组件](components.md)。已有项目不声明字幕轨时无需加载 captions.js，原接口继续可用。
 
+运行时串行执行渲染。等待中的旧请求会被更新的请求取代。涉及异步加载或视频定位的 `render` 应先准备整帧，再返回一个同步提交函数。播放器确认请求仍有效后，在同一轮调用提交函数并更新字幕、时间码和进度。渲染过程中可用 `context.canPresent()` 提前结束过期请求。同步渲染可以直接写入 `#stage`，已有异步渲染若直接修改可见内容，需迁移到提交函数才能在等待期间保留上一帧。
+
 运行时暴露：
 
 ```js
@@ -55,6 +57,8 @@ window.video.pause();
 window.video.state;                  // time / playing / starting / busy / muted
 window.video.meta;
 ```
+
+`render` 和 `seek` 按最新请求提交画面。需要逐帧截图或连续读取指定时刻的状态时，逐个 `await` 调用。
 
 ## Canvas 例子
 
@@ -106,8 +110,10 @@ window.VIDEO_PROJECT = {
 
 - 图片在 setup 载入并 `await img.decode()`；Canvas 绘制前确认完成。
 - 本地字体用相对 `@font-face`。若浏览器对 `file://` 字体加载有限制，改为内嵌 data URI 或可用系统字体，再重新检查。固定字体包有助于跨机一致，系统字体替代会改变排版。
-- 视频素材不属于最小模板的内置能力。若添加，应暂停素材、按 t 设置 `currentTime`，等待 `seeked` 且视频帧准备完毕后返回；音频另行进入 master。只设置 currentTime 然后立即截图可能得到上一帧。
+- 内嵌视频保持暂停，按 `t` 设置 `currentTime`，等定位结束、时间匹配且 `readyState >= HAVE_CURRENT_DATA` 后再绘制。先在离屏画布合成完整画面，再返回同步函数将整帧贴到可见画布。定位超时或解码失败时抛出错误，或为该时刻绘制明确的占位画面。素材音频另行进入 master。
 - GIF、持续 CSS 动画、WebGL 的非确定行为和无法暂停的第三方部件需先改造或烘焙成可定位素材。工具不会自动把任意网页变成确定性动画。
+
+[内嵌视频示例](embedded-video.js)可用作 `init.mjs` 生成的 5 秒横屏项目的 `project.js`。将本地视频放在 `assets/clip.mp4`，打开 `index.html` 播放或拖动。示例用可见画布和离屏画布保留上一完整帧，预览和导出共用同一定位逻辑。
 
 ## 播放性能检查
 
