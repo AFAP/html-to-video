@@ -43,7 +43,7 @@ Brief and assets → Storyboard and timeline → HTML project
 - ✅ Compose titles, counters, comparison bars, flows, image zooms, and lower thirds.
 - ✅ Estimate rendering time and disk space; resume interrupted exports with validated frames.
 - ✅ A built-in CC0 business music library: five produced tracks, audition and selection, 60-second loop sources, and 5/10-minute crossfaded rotation; the 2.54MB sample bank is gone.
-- ✅ Check and deliver the HTML preview first; run smoke export and full verification after user approval.
+- ✅ Share the HTML as soon as it opens and plays. Run smoke export and full verification after user approval.
 - ✅ Preview without FFmpeg; let the agent prepare export dependencies after approval. No npm packages are required.
 
 ## 3. Directory structure
@@ -91,10 +91,11 @@ Run these commands from the repository root.
 
 ```bash
 node scripts/init.mjs my-video --format landscape --fps 30 --duration 30
-node scripts/check.mjs my-video --format landscape --out output/my-preview --quick
 ```
 
-Edit `my-video/project.js` and add local assets; `--quick` only checks `file://` resources, play/pause/seek/replay, and the first frame in a few seconds. It does not run full determinism or generate `sheet.png`. Give the user `my-video/index.html` to open, play, pause, seek, and listen. **Stop here and wait for approval of the actual result.** Apply requested changes to HTML and quick-check again. The page the user sees is the final preview; do not rewrite it just to run checks. An HTML-only request is complete at this stage.
+Edit `my-video/project.js` and add local assets. Once the first frame is visible and playback starts, share `my-video/index.html` or a clickable preview. Apply feedback to the HTML and share the updated version as soon as it plays. An HTML-only request is complete at this stage.
+
+To troubleshoot preview assets or playback, run `node scripts/check.mjs my-video --format landscape --out output/my-preview --quick`. It checks play, pause, seek, and replay on the preview page and saves the first frame.
 
 After the user approves the current HTML, check export dependencies and run the following commands. Continue to the full export once the two-second smoke export passes:
 

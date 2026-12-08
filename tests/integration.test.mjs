@@ -205,6 +205,25 @@ test('内嵌 MP4 预览的异步定位', { timeout: 30000 }, async t => {
     });
   } finally { await browser.close(); }
 });
+test('快速检查只打开普通预览，导出布局由完整检查验证', { timeout: 30000 }, () => {
+  const project = path.join(work, 'quick-preview'), quickOut = path.join(work, 'quick-check');
+  cli('scripts/init.mjs', project, '--duration', '5');
+  fs.appendFileSync(path.join(project, 'player.css'), '\nbody.export #stage{margin-left:1px}\n');
+
+  cli('scripts/check.mjs', project, '--out', quickOut, '--quick');
+  const report = readJson(path.join(quickOut, 'check-report.json'));
+  assert.equal(report.ok, true);
+  assert.equal(report.quick, true);
+  assert.deepEqual(report.playback, { moving: true, paused: true, scrub: true, replay: true, duration: 5 });
+  assert.equal(report.determinism, undefined);
+  assert.ok(fs.existsSync(path.join(quickOut, 'first-frame.png')));
+  assert.equal(fs.existsSync(path.join(quickOut, 'sheet.png')), false);
+
+  const fullOut = path.join(work, 'full-check');
+  const full = spawnSync(process.execPath, ['scripts/check.mjs', project, '--out', fullOut], { cwd: root, encoding: 'utf8', timeout: 20000, windowsHide: true });
+  assert.equal(full.status, 1, full.stderr);
+  assert.match(full.stderr, /导出 stage 必须位于/);
+});
 test('两种画幅的组件与字幕、预估、导出、坏帧恢复及版本拒绝', { timeout: 240000 }, async () => {
   for (const mode of ['landscape', 'portrait']) {
     const project = path.join(work, mode), out = path.join(work, mode + '-smoke');
@@ -228,12 +247,6 @@ test('两种画幅的组件与字幕、预估、导出、坏帧恢复及版本�
     assert.match(cli('scripts/export.mjs', project, '--format', mode, '--estimate', '--out', estimateOut), /renderSeconds/);
     assert.equal(fs.existsSync(estimateOut), false, '预估不创建帧或影片');
     cli('scripts/check.mjs', project, '--format', mode, '--out', path.join(work, mode + '-preview'));
-    if (mode === 'landscape') {
-      const quickOut = path.join(work, mode + '-quick');
-      assert.match(cli('scripts/check.mjs', project, '--format', mode, '--out', quickOut, '--quick'), /快速检查通过/);
-      assert.ok(fs.existsSync(path.join(quickOut, 'first-frame.png')), '快速检查应留下首帧');
-      assert.equal(fs.existsSync(path.join(quickOut, 'sheet.png')), false, '快速检查不生成关键帧总览');
-    }
     cli('scripts/export.mjs', project, '--format', mode, '--smoke', '--out', out);
     assert.equal(readJson(path.join(out, 'verify-report.json')).ok, true);
     assert.match(fs.readFileSync(path.join(out, 'captions.srt'), 'utf8'), /第二句字幕/);

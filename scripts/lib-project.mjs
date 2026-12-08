@@ -73,8 +73,7 @@ export async function deterministic(project, samples) {
   if (checks.some(c => !c.equal)) throw Error('乱序跳转后画面发生变化，不能稳定导出：' + checks.filter(c => !c.equal).map(c => c.frame).join(', '));
   return checks;
 }
-export async function playbackCheck(browser, file, mode) {
-  const { page, meta } = await openProject(browser, file, mode, false);
+export async function playbackCheck({ page, meta }) {
   const result = await page.eval(async () => {
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     async function waitFor(condition) {

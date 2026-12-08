@@ -11,14 +11,14 @@ await main(async () => {
   const out = path.resolve(o.out || path.join('output', 'preview-' + mode));
   fs.mkdirSync(out, { recursive: true });
   const browser = await launch();
-  const report = { ok: false, file, format: mode, checkedAt: new Date().toISOString() };
+  const report = { ok: false, file, format: mode, quick: !!o.quick, checkedAt: new Date().toISOString() };
   try {
-    const p = await openProject(browser, file, mode);
+    const p = await openProject(browser, file, mode, !report.quick);
     report.meta = p.meta;
-    report.quick = !!o.quick;
-    if (o.quick) {
-      report.playback = await playbackCheck(browser, file, mode);
-      fs.writeFileSync(path.join(out, 'first-frame.png'), await frame(p, 0));
+    if (report.quick) {
+      const firstFrame = await p.page.screenshot(p.rect);
+      report.playback = await playbackCheck(p);
+      fs.writeFileSync(path.join(out, 'first-frame.png'), firstFrame);
       report.ok = true;
       console.log('快速检查通过：file:// 资源、播放/暂停/拖动/重播。未跑全量确定性；直接打开 ' + file + ' 看实际效果。');
       return;
@@ -26,7 +26,7 @@ await main(async () => {
     const samples = sampleFrames(p.meta);
     console.log(`检查 ${samples.length} 个时间点的乱序定位一致性…`);
     report.determinism = await deterministic(p, samples);
-    report.playback = await playbackCheck(browser, file, mode);
+    report.playback = await playbackCheck(await openProject(browser, file, mode, false));
     const pics = [];
     for (const c of p.meta.chapters) {
       const i = p.meta.chapters.indexOf(c), end = p.meta.chapters[i + 1]?.at ?? p.meta.duration;

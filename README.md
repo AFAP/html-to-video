@@ -43,7 +43,7 @@
 - ✅ 组合标题、数字增长、对比条、流程图、图片运镜和字幕条。
 - ✅ 抽样预估渲染耗时与空间，中断后校验版本并复用完整帧。
 - ✅ 内置 CC0 商务配乐曲库：5 首成品曲，支持试听选曲、60 秒循环源和 5/10 分钟交叉淡化轮换；2.54MB 采样库已移除。
-- ✅ 先检查并交付 HTML 预览，用户确认后才执行两秒试导出与全片验收。
+- ✅ HTML 能打开并播放就交付预览，用户确认后再执行两秒试导出与全片验收。
 - ✅ HTML 预览不依赖 FFmpeg；确认导出后缺少依赖时由 agent 准备，无需安装 npm 包。
 
 ## 3. 目录结构
@@ -91,10 +91,11 @@ node scripts/doctor.mjs
 
 ```bash
 node scripts/init.mjs my-video --format landscape --fps 30 --duration 30
-node scripts/check.mjs my-video --format landscape --out output/my-preview --quick
 ```
 
-修改 `my-video/project.js`，添加需要的本地素材；`--quick` 只做资源、播放/暂停/拖动/重播和首帧快速自检，通常几秒完成，不跑全量确定性、不生成 `sheet.png`。将 `my-video/index.html` 提供给用户，双击即可播放、暂停、拖动和试听。**停在这里，等待用户确认实际效果；有修改先改 HTML 并重新快速自检。** 用户看到的这份就是最终预览，不要为了检查再重写它。只需要 HTML 时即可完成交付。
+修改 `my-video/project.js` 并添加本地素材。确认首帧可见、页面能开始播放，就把 `my-video/index.html` 或可点击的预览入口给用户。有反馈时直接更新 HTML，能播就发新版。只需要 HTML 时即可完成交付。
+
+排查预览资源或播放器问题时，可运行 `node scripts/check.mjs my-video --format landscape --out output/my-preview --quick`。它使用普通预览页面检查播放、暂停、拖动和重播，并保留首帧图。
 
 用户确认当前 HTML 后，再检查导出环境并运行以下命令；两秒试导出通过后直接继续全片导出：
 
