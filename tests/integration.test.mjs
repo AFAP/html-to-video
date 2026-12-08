@@ -228,6 +228,12 @@ test('两种画幅的组件与字幕、预估、导出、坏帧恢复及版本�
     assert.match(cli('scripts/export.mjs', project, '--format', mode, '--estimate', '--out', estimateOut), /renderSeconds/);
     assert.equal(fs.existsSync(estimateOut), false, '预估不创建帧或影片');
     cli('scripts/check.mjs', project, '--format', mode, '--out', path.join(work, mode + '-preview'));
+    if (mode === 'landscape') {
+      const quickOut = path.join(work, mode + '-quick');
+      assert.match(cli('scripts/check.mjs', project, '--format', mode, '--out', quickOut, '--quick'), /快速检查通过/);
+      assert.ok(fs.existsSync(path.join(quickOut, 'first-frame.png')), '快速检查应留下首帧');
+      assert.equal(fs.existsSync(path.join(quickOut, 'sheet.png')), false, '快速检查不生成关键帧总览');
+    }
     cli('scripts/export.mjs', project, '--format', mode, '--smoke', '--out', out);
     assert.equal(readJson(path.join(out, 'verify-report.json')).ok, true);
     assert.match(fs.readFileSync(path.join(out, 'captions.srt'), 'utf8'), /第二句字幕/);

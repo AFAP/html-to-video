@@ -1,166 +1,96 @@
-# 原创配乐与工作台
+# 商务配乐曲库与长音轨
 
-视频需要背景音乐、又不想用有版权风险的曲库时，用内置引擎生成一条原创配乐。它按"一个动机 + 分段配器"合成，先生成、试听，确认后再接入画面。
+视频需要背景音乐时，优先从内置的 **5 首 FreePD CC0 成品曲**里选。程序化采样配乐和 2.54MB 采样库已经移除；工作台现在只负责试听、选曲和生成构建命令。
 
-## 什么时候配乐
+## 曲库
 
-- 用户要求"配乐 / 背景音乐 / BGM"，或画面节奏需要音乐托底；
-- 有旁白时，配乐要留出中频、不能盖住人声；
-- 已有音乐素材时不必生成，直接按 [音轨、配音与字幕](audio.md) 混音。
-
-## 三种方向
-
-| 预设 | 适合 | BPM | 声音 |
+| id | 曲目 | 作者 | 适合 |
 | --- | --- | --- | --- |
-| `cinema` 叙事电影 | 片头、品牌片、叙事 | 88 | 钢琴 + 弦乐铺底 + 轻鼓，空间大 |
-| `warm` 温暖讲述 | 极简商务、口播 | 96 | 钢琴分解和弦 + 轻低音 + 边鼓 |
-| `pulse` 精密电子 | 科技发布、信息推进 | 116 | 短音型 + 分层鼓组 + 切分低音 |
+| `arpent` | Arpent | Kevin MacLeod | 科技、创新、产品能力、技术路线 |
+| `chronos` | Chronos | Alexander Nakarada | 数据流程、信息系统、技术方案 |
+| `favorite` | Favorite | Alexander Nakarada | 产品介绍、方案演示、商业提案 |
+| `motions` | Motions | Rafael Krux | 品牌故事、商业介绍、结尾升华 |
+| `inventing-flight` | Inventing Flight | Bryan Teoh | 科普、探索、研发、从 0 到 1 |
 
-## 内置动机
+每首在技能包内是 **60 秒、AAC 48kbps、48kHz 双声道**的循环源，单首约 370KB（5 首合计约 1.86MB）。完整原曲是 1:56–2:55，不随包分发。
 
-六条类型化动机，都是原创写法，可直接选，也可以在“自定义音级”里改：
-
-| id | 名称 | 适合 | 音级 | 写法 |
-| --- | --- | --- | --- | --- |
-| `narrate` | 叙述 | 科普 · 讲解 | `0,4,3,2,1,0` | 先上行再回落，铺陈与解说 |
-| `warm` | 温暖 | 商业 · 品牌 | `2,4,3,2,1,0` | 中音起，柔和收束 |
-| `pulse` | 推进 | 科技 · 发布 | `0,2,4,6,4,2` | 阶梯上行，信息密度高 |
-| `discover` | 发现 | 科普 · 探索 | `0,2,4,7,4,2` | 五度跳跃，明亮、有好奇心 |
-| `spark` | 灵光 | 商业 · 创意 | `0,4,7,9,7,4` | 琶音式上行，亮点与转折 |
-| `steady` | 稳健 | 商业 · 汇报 | `0,2,3,4,2,0` | 级进上下，克制可信 |
-
-每个方向自带默认动机（cinema→narrate、warm→warm、pulse→pulse），切换方向会自动换回默认；手动改音级后进入 `custom`。
-
-## 音色
-
-| 选项 | 音色 | 适合 |
-| --- | --- | --- |
-| `piano` | 采样钢琴 | 叙事、品牌、口播 |
-| `marimba` | 采样木琴 | 科普、轻快演示 |
-| `bell` | 采样钟琴 | 科普、温情、提示 |
-| `synth` | 轻量合成 | 科技、信息推进 |
-
-采样来自 Salamander Grand Piano 与 FluidR3 GM（钢琴 / 弦乐 / 贝斯 / 木琴 / 钟琴），均为 CC BY 3.0，详见 `workbench/SAMPLES-LICENSE.txt`。
-
-## 在工作台里试听
+## 先试听再选曲
 
 双击 [workbench/index.html](../workbench/index.html)：
 
-- 选方向、音色（采样 / 轻量合成）、速度、片长、主音、调式；
-- 拖"推进强度 / 动机变化 / 空间感"，点「生成并试听」；
-- A/B 对比"主题重复"和"发展编排"；分轨可独听、静音、调音量；
-- 可导入本地视频同步试听，支持段落循环、点击定位；
-- 满意后导出 WAV、方案 JSON、MIDI 和时间轴 JS。
+- 5 首都能单独播放，页面会显示作者、标签和适用场景；
+- 勾选本次要用的曲目，填目标时长、拼接方式和交叉淡化；
+- 页面生成一条可直接复制的 `node scripts/music.mjs build ...` 命令；
+- 页面不在浏览器里生成音频，最终音轨统一由 Node/ffmpeg 生成，保证 HTML 预览、导出和混音使用同一个文件。
 
-工作台不要求先生成视频，试听也不触发 MP4 导出。先让用户确认音乐，再接入画面。
+## 5 分钟 / 10 分钟长音轨
 
-## 新建独立工作台
+60 秒源不能直接首尾硬拼。构建时用 **2 秒等功率交叉淡化**把片段接起来，默认按 5 首轮换：
 
 ```bash
-node scripts/music.mjs init output/my-score --preset cinema --duration 32
+# 5 分钟；默认轮换全部 5 首
+node scripts/music.mjs build output/my-video/assets/bgm.m4a \
+  --duration 300 --mode rotate --crossfade 2
+
+# 10 分钟
+node scripts/music.mjs build output/my-video/assets/bgm.m4a \
+  --duration 600 --mode rotate --crossfade 2
 ```
 
-复制一份可独立移动的工作台（含音色库与署名文件），不覆盖已有目录。`--preset` 接受 `cinema/warm/pulse`，还可传 `--bpm`、`--key 0…11`、`--mode minor/major/dorian`。
+- `rotate`：默认。按选中顺序循环轮换，长片能听到不同配器，适合商务/科普讲解；
+- `loop`：只用第一首，做同曲交叉淡化循环，气质更统一，但重复感更强；
+- 交叉淡化会消掉硬切、爆音和静音缝，但**不会把 60 秒素材变成专门写的 10 分钟配乐**；5/10 分钟仍会有循环感。固定场景、旁白垫底可以接受；如果要求完整的 10 分钟叙事弧，应该另行作曲或使用更长的授权曲目。
+- 构建输出是**精确目标时长**的长文件，播放器不需要再循环；5 分钟默认生成 6 段（因为 2 秒交叠会缩短总长），10 分钟 11 段，最后按目标时长裁切并淡出。
+- 每段先做响度匹配，输出约 **−18 LUFS**、峰值约 −2 dBFS；有旁白时在混音里再压低 2–5dB。
+
+### 参数
+
+```bash
+node scripts/music.mjs list
+node scripts/music.mjs build <out.m4a|out.wav> \
+  [--duration 300] \
+  [--tracks arpent,chronos] \
+  [--mode rotate|loop] \
+  [--crossfade 2] \
+  [--fade 1.5] \
+  [--bitrate 128]
+```
+
+| 参数 | 默认 | 说明 |
+| --- | --- | --- |
+| `--duration` | 60 | 目标秒数，5–7200；5/10 分钟填 300/600 |
+| `--tracks` | 全部 5 首 | 逗号分隔；未知 id 直接报错 |
+| `--mode` | 多首时 `rotate` | `rotate` 轮换；`loop` 单曲循环 |
+| `--crossfade` | 2 | 相邻片段交叠秒数；60 秒以内不使用 |
+| `--fade` | 1.5 | 开头/结尾淡入淡出 |
+| `--bitrate` | 128k | M4A 码率；源是 48kbps，没必要盲目拉高 |
+
+输出 `.m4a` 时同时写：
+
+- `<out>.bgm.json`：曲目顺序、时长、交叉淡化参数；
+- `<out>.credits.txt`：作者、来源和 CC0 声明。
 
 ## 接入视频
 
-在工作台保存 `score.json`，或手写一份，然后：
-
-```bash
-node scripts/music.mjs render path/to/score.json --out path/to/my-video/assets/score.wav
-```
-
-命令行使用同一乐谱与音色引擎，输出 48kHz 双声道 WAV，同时写方案 JSON、`score.mid`、`score.timeline.js`、`score.credits.txt`，拒绝覆盖已有产物。
-
-项目里声明：
+生成后直接声明即可，不需要再转 WAV：
 
 ```js
-audio: { src: 'assets/score.wav' }
+audio: { src: 'assets/bgm.m4a' }
 ```
 
-有旁白时，把 WAV 作为 `role: 'music'` 接入 `mix-audio.mjs`，生成最终 master 再更新 `audio.src`。
-
-`score.timeline.js` 可在 `project.js` 前按普通 script 加载，读取 `window.MUSIC_TIMELINE` 的 `bpm/beat/bar/sections/cues/phrases`，用于画面切点与重音。不能为踩点压缩文字阅读时间。
-
-## 配置字段
-
-```json
-{
-  "duration": 30,
-  "preset": "pulse",
-  "motif": "pulse",
-  "timbre": "synth",
-  "energy": 0.7,
-  "variation": 0.5,
-  "space": 0.3,
-  "bpm": 116,
-  "key": 9,
-  "mode": "minor",
-  "motifDegrees": [0, 4, 3, 2, 1, 0],
-  "seed": 17026,
-  "title": "发布会开场",
-  "sections": [
-    { "name": "intro", "at": 0 },
-    { "name": "verse", "at": 6 },
-    { "name": "drop", "at": 18 },
-    { "name": "outro", "at": 27 }
-  ]
-}
-```
-
-| 字段 | 作用 | 取值 |
-| --- | --- | --- |
-| `duration` | 片长，秒 | 8–180 |
-| `preset` | 配乐方向 | `cinema` / `warm` / `pulse` |
-| `motif` | 内置动机 id，或 `custom` | 上表六种 |
-| `timbre` | 音色 | `auto`（随方向）/ `piano` / `marimba` / `bell` / `synth` |
-| `energy` | 推进强度：层数与力度 | 0–1 |
-| `variation` | 动机变化：0 为原样重复 | 0–1 |
-| `space` | 空间感：混响送量 | 0–1 |
-| `bpm` / `key` / `mode` | 速度、主音（0=C…11=B）、调式 | 60–150 / 0–11 / `minor` `major` `dorian` |
-| `motifDegrees` | 动机音级，0 为主音，3–8 个整数 | 例 `[0,4,3,2,1,0]` |
-| `seed` | 随机种子，固定后输出一致 | 整数 |
-| `sections` | 分镜落点（秒），省略则按片长自动分段 | `intro/verse/build/drop/outro` |
-
-给了 `sections` 就把音乐段落钉在画面节奏上：落点就近吸附到小节线，空隙自动填满；省略则按片长分配（铺陈、展开、推进、爆发、收束）。
-
-## 编排规则
-
-配乐不是一段循环重复到底，而是按段落换配器：
-
-| 段落 | 进来的层 | 动机形态 |
-| --- | --- | --- |
-| 铺陈 | 铺底 + 主题 | 只给头两句 |
-| 展开 | 加低音、织体、轻鼓 | 回答句 |
-| 推进 | 织体加密、鼓组进 | 回答句，变化加强 |
-| 爆发 | 全套 + 八度叠层 | 主题再现 / 移位回答 |
-| 收束 | 撤鼓与织体 | 主题回归 |
-
-- 主题是 3–8 个音级的动机，全片只此一个；
-- 和弦进行是公共词汇（小调 i–VI–III–VII），不承担识别度；
-- 段落层进出 + 动机变形，保证"统一里有变化"；
-- 动机不铺满：中段留白、重点再现、结尾回收；
-- 固定增益、不做整首归一，段落强弱才留得住。
-
-## 声音与电平
-
-- 采样音色：钢琴 8 个音区、弦乐 4 个、贝斯 4 个，22.05kHz/16-bit；靠移调覆盖全音域（最大 ±3 个半音）。
-- 峰值由软限幅控制在 0.92 以内，导出 WAV 通常峰值约 −2 dBFS；引擎不做 LUFS 归一。
-- 需要统一发布响度时，用 `mix-audio.mjs` 混音后再做响度处理，或在项目侧按发布平台要求调整。
-- 导出 WAV 会在 `LIST/INFO` 写入采样署名，传播时保留。
+预览和导出都会读这个文件；`export.mjs` 会用 ffmpeg 解成 48kHz WAV 再合成 MP4。有旁白时把 BGM 作为 `role: 'music'` 接入 [音轨、配音与字幕](audio.md) 的混音流程，利用 `ducking` 让人声更清楚。
 
 ## 版权
 
-- 钢琴来自 Alexander Holm 的 Salamander Grand Piano V3，弦乐与贝斯来自 Frank Wen 的 FluidR3 GM（MIDI.js Soundfonts 预渲染），均按 CC BY 3.0 署名；
-- 具体处理与哈希见 `workbench/sample-bank.js.sources.json`，完整署名见 `workbench/SAMPLES-LICENSE.txt`；
-- 动机与编排为程序生成，不采样任何现成录音；不要用生成的音频去模仿具体歌曲的旋律。
+- 曲目来自 FreePD.com，原站声明 **CC0 1.0 Universal Public Domain Dedication**：可商用、可修改、可再分发、无需署名；
+- 原站已下线，授权核验：[2024-01-04 原站快照](https://web.archive.org/web/20240104044209/https://freepd.com/)；音频镜像：[Internet Archive freepd](https://archive.org/details/freepd)；
+- 具体作者、原曲哈希和修改说明见 [曲库授权文件](../workbench/LICENSES.md)；
+- CC0 不要求署名，但建议保留自动生成的 `<out>.credits.txt` 或项目里的授权文件，便于团队审计。
 
 ## 检查清单
 
-- [ ] 全片只有一个核心动机，每段能说出它变成了哪种形态
-- [ ] 段落切换落在小节线，段落之间能听出层的变化
-- [ ] 开头不突兀、结尾自然收束，动机没有从头铺到尾
-- [ ] 有旁白时中频让位，句首不被配乐盖住
-- [ ] 音轨从 0 秒起算，接入 `audio.src` 后在 HTML 里试听过
-- [ ] 采样署名随音频与项目保留
-
+- [ ] 先听过完整 60 秒循环源，确认情绪匹配
+- [ ] 5/10 分钟片用 `rotate` 或 `loop` 生成，没有拿 60 秒文件直接循环
+- [ ] 生成文件时长与视频时长匹配，结尾有淡出
+- [ ] 有旁白时做了混音压低，句首不被配乐盖住
+- [ ] 保留 `<out>.credits.txt` 或 `workbench/LICENSES.md`

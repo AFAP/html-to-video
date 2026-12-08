@@ -42,7 +42,7 @@
 - ✅ 按时间混合旁白、配乐和音效，支持循环、淡入淡出与旁白压低配乐。
 - ✅ 组合标题、数字增长、对比条、流程图、图片运镜和字幕条。
 - ✅ 抽样预估渲染耗时与空间，中断后校验版本并复用完整帧。
-- ✅ 独立配乐工作台：原创动机、和声连接、分段配器，支持 A/B、分轨试听、视频同步和 WAV/MIDI 导出。
+- ✅ 内置 CC0 商务配乐曲库：5 首成品曲，支持试听选曲、60 秒循环源和 5/10 分钟交叉淡化轮换；2.54MB 采样库已移除。
 - ✅ 先检查并交付 HTML 预览，用户确认后才执行两秒试导出与全片验收。
 - ✅ HTML 预览不依赖 FFmpeg；确认导出后缺少依赖时由 agent 准备，无需安装 npm 包。
 
@@ -54,7 +54,7 @@ html-to-video/
 ├── brand/                   # 黑白字标与彩色方形图标
 ├── templates/               # 可直接播放的项目模板
 ├── scripts/                 # 初始化、检查、导出与验收工具
-├── workbench/               # 可双击打开的原创配乐工作台
+├── workbench/               # 可双击打开的商务配乐曲库与选曲页
 ├── references/              # 渲染接口、音频与故障处理
 ├── examples/
 │   └── deepseek-flash-4.1-1017-abyss/  # 示例源码、音轨、MP4 与预览动图
@@ -91,12 +91,14 @@ node scripts/doctor.mjs
 
 ```bash
 node scripts/init.mjs my-video --format landscape --fps 30 --duration 30
-node scripts/check.mjs my-video --format landscape --out output/my-preview
+node scripts/check.mjs my-video --format landscape --out output/my-preview --quick
 ```
 
-修改 `my-video/project.js`，添加需要的本地素材，检查生成的 `sheet.png` 和 `check-report.json`。将 `my-video/index.html` 提供给用户，双击即可播放、暂停、拖动和试听。**停在这里，等待用户确认实际效果；有修改先改 HTML 并重新预览。** 只需要 HTML 时即可完成交付。
+修改 `my-video/project.js`，添加需要的本地素材；`--quick` 只做资源、播放/暂停/拖动/重播和首帧快速自检，通常几秒完成，不跑全量确定性、不生成 `sheet.png`。将 `my-video/index.html` 提供给用户，双击即可播放、暂停、拖动和试听。**停在这里，等待用户确认实际效果；有修改先改 HTML 并重新快速自检。** 用户看到的这份就是最终预览，不要为了检查再重写它。只需要 HTML 时即可完成交付。
 
 用户确认当前 HTML 后，再检查导出环境并运行以下命令；两秒试导出通过后直接继续全片导出：
+
+全量 `check.mjs`（不加 `--quick`）只在项目含异步素材、随机/非确定渲染、字体风险，或需要 `sheet.png` 关键帧总览时使用；导出本身会做确定性抽样和最终验收，不需要在预览前重复跑全量检查。
 
 ```bash
 node scripts/doctor.mjs
@@ -132,16 +134,16 @@ node scripts/mix-audio.mjs my-video/mix.json --out my-video/assets/master.wav
 
 ## 6. 配置项
 
-### 独立配乐工作台
+### 商务配乐曲库
 
-双击 [workbench/index.html](workbench/index.html)，选择叙事电影、温暖讲述或精密电子，挑一条内置动机（叙述、温暖、推进、发现、灵光、稳健），再选钢琴、木琴、钟琴或合成音色，调整速度、调性与空间感。乐谱、段落、实际波形和六个分轨帮助判断每层声音的作用；支持 A/B 对比和本地视频同步试听。音色来源与署名见 [采样许可](workbench/SAMPLES-LICENSE.txt)。
+双击 [workbench/index.html](workbench/index.html)，试听 5 首 FreePD CC0 商务曲目（科技、数据/信息系统、产品、品牌、科普），勾选本次要用的曲目、目标时长和拼接方式，复制页面生成的命令即可。曲目作者、授权和来源见 [曲库授权](workbench/LICENSES.md)。
 
 ```bash
-node scripts/music.mjs init output/my-score --preset cinema --duration 32
-node scripts/music.mjs render path/to/score.json --out path/to/my-video/assets/score.wav
+node scripts/music.mjs list
+node scripts/music.mjs build output/my-video/assets/bgm.m4a --duration 300 --mode rotate
 ```
 
-工作台保存方案后，命令行可生成同一编排的 48kHz WAV、MIDI 与 `score.timeline.js`。将 WAV 接入项目 `audio.src`；有旁白时再用混音工具合成 master。音乐试听不触发视频导出。详见 [配乐设计与工作台](references/music.md)。
+60 秒源会在生成时用 2 秒等功率交叉淡化接成目标时长：5 分钟默认轮换 5 首，10 分钟 `--duration 600`；需要更统一的气质用 `--mode loop` 单曲循环。输出 M4A/WAV、`.bgm.json` 和 `.credits.txt`。接入项目 `audio.src` 即可；有旁白时再用混音工具压低配乐。详见 [商务配乐曲库与长音轨](references/music.md)。
 
 ### 工具参数
 
@@ -201,7 +203,7 @@ WorkBuddy 固定使用**根目录平铺包**：zip 根目录直接是 `SKILL.md`
 - [音轨、配音与字幕](references/audio.md)
 - [可组合画面组件](references/components.md)
 - [导出预估与中断续跑](references/export.md)
-- [原创配乐与独立工作台](references/music.md)
+- [商务配乐曲库与长音轨](references/music.md)
 - [环境与故障定位](references/troubleshooting.md)
 
 ### 品牌素材
@@ -215,4 +217,3 @@ WorkBuddy 固定使用**根目录平铺包**：zip 根目录直接是 `SKILL.md`
 ## 11. License
 
 [MIT](LICENSE) © 2026 AFAP。第三方素材与商标按各自许可和使用条件处理。
-

@@ -5,8 +5,8 @@ import { args, allowArgs, format, main, writeJson } from './lib-cli.mjs';
 import { launch } from './lib-chrome.mjs';
 import { htmlFile, openProject, frame, sampleFrames, deterministic, playbackCheck } from './lib-project.mjs';
 await main(async () => {
-  const o = args(); allowArgs(o, ['format', 'out']);
-  if (o._.length !== 1) throw Error('用法：node scripts/check.mjs <项目或HTML> [--format portrait] [--out 目录]');
+  const o = args(undefined, ['quick']); allowArgs(o, ['format', 'out', 'quick']);
+  if (o._.length !== 1) throw Error('用法：node scripts/check.mjs <项目或HTML> [--format portrait] [--out 目录] [--quick]');
   const file = htmlFile(o._[0]), mode = format(o.format);
   const out = path.resolve(o.out || path.join('output', 'preview-' + mode));
   fs.mkdirSync(out, { recursive: true });
@@ -15,6 +15,14 @@ await main(async () => {
   try {
     const p = await openProject(browser, file, mode);
     report.meta = p.meta;
+    report.quick = !!o.quick;
+    if (o.quick) {
+      report.playback = await playbackCheck(browser, file, mode);
+      fs.writeFileSync(path.join(out, 'first-frame.png'), await frame(p, 0));
+      report.ok = true;
+      console.log('快速检查通过：file:// 资源、播放/暂停/拖动/重播。未跑全量确定性；直接打开 ' + file + ' 看实际效果。');
+      return;
+    }
     const samples = sampleFrames(p.meta);
     console.log(`检查 ${samples.length} 个时间点的乱序定位一致性…`);
     report.determinism = await deterministic(p, samples);

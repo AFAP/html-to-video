@@ -2,19 +2,20 @@
 name: html-to-video
 display_name: HTML 视频制作器
 display_name_en: HTML Video Creator
-description: 用 HTML、CSS、SVG 或 Canvas 制作介绍视频、科普动画、动态演示和宣传短片，或将已有网页动画导出为 MP4；需要配乐时用内置引擎生成原创背景音乐。先交付可直接播放的 HTML 供用户查看效果，确认后再逐帧导出视频。
-description_zh: 用代码制作可直接播放、暂停和拖动的 HTML 视频，支持全高清横屏、竖屏、字幕与原创配乐。先在浏览器看效果、试听音乐，确认满意后再导出 MP4。
-description_en: Create playable, seekable HTML videos with full-HD landscape or portrait layouts, captions and original scored music. Review the HTML and audition the score first, then export MP4.
-version: 1.7.2
+description: 用 HTML、CSS、SVG 或 Canvas 制作介绍视频、科普动画、动态演示和宣传短片，或将已有网页动画导出为 MP4；需要配乐时从内置 CC0 商务曲库选择并生成 5/10 分钟长音轨。先交付可直接播放的 HTML 供用户查看效果，确认后再逐帧导出视频。
+description_zh: 用代码制作可直接播放、暂停和拖动的 HTML 视频，支持全高清横屏、竖屏、字幕与内置 CC0 商务配乐曲库。先在浏览器看效果、试听音乐，确认满意后再导出 MP4。
+description_en: Create playable, seekable HTML videos with full-HD landscape or portrait layouts, captions and a bundled CC0 business music library. Review the HTML and audition the music first, then export MP4.
+version: 1.8.0
 author: 阿富
 examples_zh:
   - "把这份销售数据做成 45 秒的横屏数据汇报，重点讲清同比变化和三个关键指标，先给我 HTML 预览。"
-  - "用这篇文章做一条 60 秒竖屏科普讲解，配字幕和原创配乐，先在浏览器里试看试听。"
+  - "用这篇文章做一条 60 秒竖屏科普讲解，配字幕和商务配乐，先在浏览器里试看试听。"
   - "把这份产品发布要点做成 30 秒深色科技风宣传短片，确认 HTML 没问题后再导出 MP4。"
 examples_en:
   - "Turn this sales data into a 45-second landscape report video covering the year-over-year change and three key metrics; show me the HTML preview first."
-  - "Make a 60-second portrait science explainer from this article, with captions and original music; let me preview and audition it in the browser first."
+  - "Make a 60-second portrait science explainer from this article, with captions and business music; let me preview and audition it in the browser first."
   - "Create a 30-second dark tech-style launch video from these product highlights; export MP4 after I approve the HTML."
+disable-model-invocation: true
 ---
 
 # HTML 视频创作与导出管线
@@ -59,7 +60,7 @@ examples_en:
 - **已有 HTML 动画要导出**：读 @references/rendering-contract.md，把动画改为可由绝对秒数定位，并接入统一播放器。改变了画面、节奏或声音时先提供更新后的 HTML 预览；已确认的当前版本可直接导出。不要直接录屏后当作逐帧导出。
 - **使用 DOM/CSS、SVG、Canvas 或混合画面**：都放在同一个 `#stage`，实现同一个 `VIDEO_PROJECT.render(t, context)`；按渲染契约准备资源，不需要先转成 Canvas。
 - **添加旁白、音乐或字幕**：读 @references/audio.md。用 `scripts/mix-audio.mjs` 将素材混成预览与导出共用的 master；字幕优先声明 `VIDEO_PROJECT.captions`，支持 SRT 导入和 SRT/VTT 交付。
-- **创作原创配乐或需要单独调音乐**：读 @references/music.md。打开 `workbench/index.html` 试听，或用 `scripts/music.mjs init` 创建独立工作台；确认方向后用 `node scripts/music.mjs render score.json --out 项目/assets/score.wav` 出音轨，再接入 `audio.src`。支持分轨试听、A/B 对比、视频同步和 MIDI 输出，不自动导出 MP4。
+- **配乐 / 长音轨**：读 @references/music.md。打开 `workbench/index.html` 试听 5 首商务曲目，勾选曲目和时长；用 `node scripts/music.mjs build 项目/assets/bgm.m4a --duration 300 --mode rotate` 生成 5 分钟长音轨，再接入 `audio.src`。默认 2 秒交叉淡化轮换，单曲循环用 `--mode loop`；不自动导出 MP4。
 - **组合标题、数字、对比图、流程或图片运镜**：读 @references/components.md，使用模板自带的 `VideoComponents`，按内容组合并定制样式。
 - **估算导出或中断后继续**：读 @references/export.md。用户确认后可用 `--estimate` 预估；同版本续跑加 `--resume`，变化后换新输出目录。
 - **检查失败或导出异常**：读 @references/troubleshooting.md，根据报告修复，不通过降低验收门槛掩盖问题。
@@ -77,15 +78,15 @@ examples_en:
    ```
 
    初始化只接受新目录，产出 `index.html`、`project.js`、`runtime.js`、`player.css`、`captions.js`、`components.js`。浏览器资源使用项目内相对路径；直接双击 `index.html` 就能看到首帧并播放、暂停、拖动、重播。全屏预览复用底部控制条，样式与窗口预览一致，只保留画面和一条浮动控制条，可播放/暂停、查看时间码、拖动进度或退出。竖屏项目在初始化、检查和导出命令中统一使用 `--format portrait`。
-4. 创作 `project.js`，必要时增加本地图片、字体、CSS、脚本。`setup()` 只做初始化和静态预计算；`render(t)` 完整计算指定时刻的状态。时长、fps、章节和音轨在 `VIDEO_PROJECT` 统一声明，工具从页面读取。配乐需要踩点时，将 BPM、章节与重音 cue 放在共用时间表中，供画面和声音读取；按 [音画对齐方法](references/audio.md#音画对齐) 制作音轨。需要原创配乐时，按 [配乐与工作台](references/music.md) 选方向、写 `score.json`，用 `node scripts/music.mjs render` 生成 `assets/score.wav` 后接入 `audio.src`；修改配置后重新生成音频文件。
-5. 检查 HTML，再目检关键帧：
+4. 创作 `project.js`，必要时增加本地图片、字体、CSS、脚本。`setup()` 只做初始化和静态预计算；`render(t)` 完整计算指定时刻的状态。时长、fps、章节和音轨在 `VIDEO_PROJECT` 统一声明，工具从页面读取。配乐需要踩点时，将 BPM、章节与重音 cue 放在共用时间表中，供画面和声音读取；按 [音画对齐方法](references/audio.md#音画对齐) 制作音轨。需要配乐时，按 [商务配乐曲库](references/music.md) 试听选曲，用 `node scripts/music.mjs build 项目/assets/bgm.m4a --duration 300 --mode rotate` 生成与片长匹配的长音轨后接入 `audio.src`；5/10 分钟长片不要再拿 60 秒源直接硬循环。
+5. **预览前只做一次快速自检**，不要先跑全量确定性和关键帧总览：
 
    ```bash
-   node scripts/check.mjs "path/to/my-video" --format landscape --out output/my-preview
+   node scripts/check.mjs "path/to/my-video" --format landscape --out output/my-preview --quick
    ```
 
-   检查实际使用 `file://` 打开页面，验证资源、乱序定位一致性以及播放/暂停/拖动/重播；生成 `sheet.html`、`sheet.png`、逐幕 PNG 和 `check-report.json`，不生成 MP4，也不依赖 FFmpeg / ffprobe。对照创作简报目检文字、遮挡、风格和色系，再播放高负载片段检查流畅度、节奏与声音。卡顿时按 [播放性能检查](references/rendering-contract.md#播放性能检查) 调整。风格方向不确定时，可先展示一个代表性 HTML 动态片段再扩展。
-6. **交付 HTML 预览并等待用户确认**：提供实际项目的 `index.html` 路径或预览入口，简述片长、画幅和声音状态，邀请用户播放查看。只展示截图或 agent 自检通过不能代替用户确认。未得到明确确认时在此结束本轮；有修改意见则回到创作与检查，再提供预览。
+   `--quick` 只验证 `file://` 资源、播放/暂停/拖动/重播并留一张首帧图，通常几秒完成；不生成 `sheet.png`，也不跑全量乱序确定性。检查通过后直接打开一次实际页面确认首帧和控制条，然后**交付同一份 HTML**。用户先看到的这份就是最终预览，检查不应改写或重新生成页面；不要在用户已经能查看后继续反复重渲染同一版本。
+6. **交付 HTML 预览并等待用户确认**：提供实际项目的 `index.html` 路径或预览入口，简述片长、画幅和声音状态，邀请用户播放查看。只展示截图或 agent 自检通过不能代替用户确认。未得到明确确认时在此结束本轮；有修改意见则回到创作与快速自检，再提供预览。
 7. **仅在用户确认当前 HTML、且交付目标包含 MP4 后**，检查导出环境：
 
    ```bash
@@ -93,6 +94,8 @@ examples_en:
    ```
 
    **缺少 FFmpeg / ffprobe 时，由 agent 自行准备好再继续**：先查找现有安装；没有则从 [FFmpeg 官方下载页](https://ffmpeg.org/download.html) 指向的构建来源下载适配系统的便携版，或使用已有的包管理器安装；校验、解压并配置路径后重跑 doctor。优先使用项目内 `.cache/ffmpeg/bin`，不要求用户手工下载安装。具体方法见 [环境准备](references/troubleshooting.md#环境)。网络或权限确实阻断时，再准确说明阻断点。
+
+   全量 `check.mjs`（不加 `--quick`）不是导出前置条件：只有项目包含异步素材、随机/非确定渲染、字体风险，或用户要求关键帧总览时，才在导出前运行它并目检 `sheet.png`；导出命令本身会抽样检查确定性并做最终验收。不要为了“再确认一次”而重复跑同一份 HTML 的全量检查。
 
    可先用 `--estimate` 查看渲染耗时与空间估算，不创建帧或 MP4；实际编码和验收另计。再试导出两秒，检查截图、编码和音轨链路，通过后直接导出完整作品，无须在两次导出之间再问一次：
 
@@ -143,7 +146,8 @@ examples_en:
 | `video.mp4` | 用户确认后导出的最终视频，正式导出应覆盖全片 |
 | `render.json` | 导出后生成：实际尺寸、fps、帧数、时长、音轨、状态、样本和影片哈希 |
 | `verify-report.json` | 导出后生成：尺寸、帧率、帧数、时长、编码、音轨、全片解码、样本压缩误差 |
-| `sheet.png` + `check-report.json` | 预览总览与播放器/确定性检查结果 |
+| `check-report.json` | 快速自检或全量检查结果；`--quick` 另留 `first-frame.png` |
+| `sheet.png` | 仅全量 `check.mjs` 生成的关键帧总览，不是每次预览的必需产物 |
 | `captions.srt` + `captions.vtt` | 声明统一字幕轨时，导出后生成的旁挂字幕；画面也已包含字幕 |
 | `frames/`、`samples/`、可选 `master.wav` | 复查材料；交付后可按需清理 frames，保留 samples 才能重跑样本验收 |
 
@@ -158,11 +162,11 @@ examples_en:
 - `templates/`：可直接双击预览播放器的示例（未初始化时使用演示参数），也是 `init.mjs` 的复制源。
 - `scripts/init.mjs`：创建独立项目，拒绝覆盖已有目录。
 - `scripts/doctor.mjs`：检查依赖及编码器，实际启动临时浏览器截图。
-- `scripts/check.mjs`：离线资源、播放操作、乱序渲染与关键帧总览。
+- `scripts/check.mjs`：`--quick` 做预览前资源/播放快速自检；不加时做乱序确定性与关键帧总览，用于导出前或高风险项目。
 - `scripts/export.mjs`：逐帧渲染（默认 4 路并行）、可选音轨、合成与自动验收。
 - `scripts/lib-parallel.mjs`：并行路数、帧分片与多浏览器实例调度。
 - `scripts/captions.mjs`：SRT/JSON 字幕转换为可直接加载的 JS 或 SRT/VTT。
 - `scripts/mix-audio.mjs`：旁白、配乐、音效混音，支持起点、裁剪、循环、淡入淡出和配乐避让。
-- `scripts/music.mjs` 与 `workbench/`：原创配乐生成、独立试听与参数调节，输出 WAV、MIDI、方案与画面时间轴。
+- `scripts/music.mjs` 与 `workbench/`：5 首 CC0 商务曲库、试听选曲与长音轨构建；支持交叉淡化、轮换/单曲循环，输出 M4A/WAV、方案与署名。
 - `scripts/verify.mjs`：独立复核导出目录，不重写影片。
 - `scripts/lib-*.mjs`：参数、环境、浏览器、项目加载与验收的共享逻辑。

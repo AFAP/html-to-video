@@ -1,93 +1,86 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
-import '../workbench/sample-bank.js';
-import '../workbench/music-engine.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { binaries } from '../scripts/lib-machine.mjs';
 
-const M = globalThis.MusicScore;
-const CONFIG = { duration: 16, preset: 'cinema', seed: 17026 };
+const root = fileURLToPath(new URL('../', import.meta.url));
+const workbench = path.join(root, 'workbench');
+const tracksDir = workbench;
+const output = path.join(root, '.test-output', 'music-test-' + process.pid);
+fs.mkdirSync(output, { recursive: true });
 
-test('段落：连续、覆盖全片、名称合法', () => {
-  const score = M.plan(CONFIG);
-  const { sections, bars } = score;
-  assert.ok(sections.length >= 3);
-  assert.equal(sections[0].start, 0);
-  assert.equal(sections.at(-1).end, CONFIG.duration);
-  sections.forEach((s, i) => {
-    assert.ok(['铺陈', '展开', '推进', '爆发', '收束'].includes(s.title));
-    assert.ok(s.end > s.start);
-    if (i) assert.ok(Math.abs(s.start - sections[i - 1].end) < 1e-6, '段落不连续');
-  });
-  assert.equal(sections.at(-1).bars > 0, true);
-  assert.ok(bars >= 2);
-});
+function cli(...argv) {
+  return spawnSync(process.execPath, argv, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, windowsHide: true });
+}
 
-test('分层：铺陈不进退鼓与织体，爆发全套进入', () => {
-  const low = M.layersFor('intro', { energy: 0.3, preset: 'cinema' });
-  const drop = M.layersFor('drop', { energy: 0.8, preset: 'cinema' });
-  assert.equal(low.drums, 0);
-  assert.ok(drop.drums > 0.5);
-  assert.ok(drop.bass > 0);
-  const quiet = M.layersFor('drop', { energy: 0.2, preset: 'cinema' });
-  const loud = M.layersFor('drop', { energy: 0.9, preset: 'cinema' });
-  assert.ok(loud.drums > quiet.drums, 'energy 应改变鼓组层');
-});
+function probe(file) {
+  const result = spawnSync(binaries().ffprobe, [
+    '-v', 'error', '-show_entries', 'format=duration', '-show_entries', 'stream=codec_type,codec_name,channels,sample_rate', '-of', 'json', file
+  ], { encoding: 'utf8', windowsHide: true });
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
 
-test('渲染：峰值受控、分轨齐全、同 seed 可复现', async () => {
-  const a = await M.render(M.plan(CONFIG), { sampleRate: 22050 });
-  const b = await M.render(M.plan(CONFIG), { sampleRate: 22050 });
-  const mix = M.mix(a, a.score.config.mix);
-  assert.ok(mix.peak > 0.05 && mix.peak <= 0.92, '峰值异常：' + mix.peak);
-  for (const t of M.TRACKS) assert.ok(a.stems[t.id][0].length > 0);
-  const hash = (r) => crypto.createHash('sha256').update(Buffer.from(r.stems.melody[0].buffer, 0, 22050 * 4)).digest('hex');
-  assert.equal(hash(a), hash(b), '同 seed 渲染不一致');
-  assert.ok(M.mix(a, { ...a.score.config.mix, melody: 0 }).rms < mix.rms, '静音主题后整体应更轻');
-});
+after(() => fs.rmSync(output, { recursive: true, force: true }));
 
-test('WAV：头、声道、采样率与采样署名', async () => {
-  const audio = M.mix(await M.render(M.plan({ ...CONFIG, duration: 8 }), { sampleRate: 22050 }), M.plan({ ...CONFIG, duration: 8 }).config.mix);
-  const wav = M.wav(audio);
-  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
-  const tag = (at, n) => String.fromCharCode(...wav.slice(at, at + n));
-  assert.equal(tag(0, 4), 'RIFF');
-  assert.equal(tag(8, 4), 'WAVE');
-  assert.equal(view.getUint16(22, true), 2);
-  assert.equal(view.getUint32(24, true), 22050);
-  assert.ok(wav.length > 44);
-  let list = -1;
-  for (let i = 44; i < wav.length - 4; i++) if (tag(i, 4) === 'LIST') { list = i; break; }
-  assert.ok(list > 0, '缺少 LIST 署名');
-  assert.equal(tag(list + 8, 4) + '/' + tag(list + 12, 4), 'INFO/ICMT');
-});
-
-test('内置动机：六条，音级合法，可被配置选中', () => {
-  const ids = Object.keys(M.MOTIFS);
-  assert.ok(ids.length >= 6 && ids.length <= 8);
-  for (const id of ids) {
-    const m = M.MOTIFS[id];
-    assert.ok(m.degrees.length >= 3 && m.degrees.length <= 8, id);
-    const c = M.config({ duration: 16, motif: id });
-    assert.deepEqual(c.motifDegrees, m.degrees);
-    assert.equal(c.motif, id);
+test('曲库：5 首商务曲目，60 秒源文件与授权齐全', () => {
+  const list = cli('scripts/music.mjs', 'list');
+  assert.equal(list.status, 0, list.stderr);
+  const expected = ['arpent', 'chronos', 'favorite', 'motions', 'inventing-flight'];
+  for (const id of expected) assert.match(list.stdout, new RegExp(id));
+  const metadata = fs.readFileSync(path.join(tracksDir, 'tracks.js'), 'utf8');
+  for (const id of expected) assert.match(metadata, new RegExp(`id: '${id}'`));
+  assert.match(metadata, /CC0-1\.0/);
+  for (const id of expected) {
+    const file = path.join(tracksDir, id + '.m4a');
+    assert.ok(fs.existsSync(file), id + ' 源文件缺失');
+    const info = probe(file);
+    assert.equal(info.streams[0].codec_type, 'audio');
+    assert.equal(info.streams[0].channels, 2);
+    assert.ok(Math.abs(Number(info.format.duration) - 60) < 0.2);
   }
-  assert.throws(() => M.config({ duration: 16, motif: 'nope' }));
-  assert.throws(() => M.config({ duration: 16, timbre: 'nope' }));
+  assert.ok(fs.existsSync(path.join(tracksDir, 'LICENSES.md')));
 });
 
-test('音色：木琴/钟琴走采样轨，自定义音级标记为 custom', async () => {
-  const marimba = M.plan({ duration: 12, preset: 'warm', motif: 'discover', timbre: 'marimba', seed: 3 });
-  assert.ok(marimba.notes.some(n => n.instrument === 'marimba'));
-  const bell = M.plan({ duration: 12, preset: 'warm', motif: 'spark', timbre: 'bell', seed: 3 });
-  assert.ok(bell.notes.some(n => n.instrument === 'bell'));
-  const custom = M.config({ duration: 12, motifDegrees: [0, 2, 4, 5] });
-  assert.equal(custom.motif, 'custom');
-  assert.deepEqual(custom.motifDegrees, [0, 2, 4, 5]);
+test('构建：单曲 60 秒输出、方案与署名', () => {
+  const out = path.join(output, 'single.m4a');
+  const result = cli('scripts/music.mjs', 'build', out, '--tracks', 'arpent', '--duration', '60', '--mode', 'loop', '--bitrate', '128');
+  assert.equal(result.status, 0, result.stderr);
+  const info = probe(out);
+  assert.equal(info.streams[0].codec_name, 'aac');
+  assert.ok(Math.abs(Number(info.format.duration) - 60) < 0.2);
+  const manifest = JSON.parse(fs.readFileSync(path.join(output, 'single.bgm.json'), 'utf8'));
+  assert.equal(manifest.mode, 'loop');
+  assert.deepEqual(manifest.sequence, ['arpent']);
+  assert.match(fs.readFileSync(path.join(output, 'single.credits.txt'), 'utf8'), /FreePD/);
 });
 
-test('参数校验：拒绝未知方向、非法主题与时长', () => {
-  assert.throws(() => M.config({ ...CONFIG, preset: 'nope' }));
-  assert.throws(() => M.config({ ...CONFIG, duration: 4 }));
-  assert.throws(() => M.config({ ...CONFIG, motifDegrees: [0, 2] }));
-  assert.throws(() => M.config({ ...CONFIG, energy: 2 }));
-  assert.throws(() => M.config({ ...CONFIG, sections: [{ name: 'x', at: 0 }, { name: 'drop', at: 8 }] }));
+test('构建：交叉淡化轮换、目标时长与拒绝覆盖', () => {
+  const out = path.join(output, 'rotate.m4a');
+  const result = cli('scripts/music.mjs', 'build', out, '--tracks', 'arpent,chronos', '--duration', '61', '--mode', 'rotate', '--crossfade', '2');
+  assert.equal(result.status, 0, result.stderr);
+  const info = probe(out);
+  assert.ok(Math.abs(Number(info.format.duration) - 61) < 0.2);
+  const manifest = JSON.parse(fs.readFileSync(path.join(output, 'rotate.bgm.json'), 'utf8'));
+  assert.equal(manifest.mode, 'rotate');
+  assert.deepEqual(manifest.sequence, ['arpent', 'chronos']);
+  assert.equal(manifest.crossfade, 2);
+  const again = cli('scripts/music.mjs', 'build', out, '--duration', '30');
+  assert.notEqual(again.status, 0);
+  assert.match(again.stderr, /输出已存在/);
+});
+
+test('构建：拒绝未知曲目、过短时长和非法输出格式', () => {
+  const unknown = cli('scripts/music.mjs', 'build', path.join(output, 'x.m4a'), '--tracks', 'nope', '--duration', '30');
+  assert.notEqual(unknown.status, 0);
+  assert.match(unknown.stderr, /未知曲目/);
+  const short = cli('scripts/music.mjs', 'build', path.join(output, 'short.m4a'), '--duration', '4');
+  assert.notEqual(short.status, 0);
+  assert.match(short.stderr, /--duration/);
+  const bad = cli('scripts/music.mjs', 'build', path.join(output, 'bad.mp3'), '--duration', '30');
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /\.m4a 或 \.wav/);
 });

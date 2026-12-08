@@ -42,7 +42,7 @@ Brief and assets → Storyboard and timeline → HTML project
 - ✅ Mix narration, music, and effects with timing, looping, fades, and automatic music ducking.
 - ✅ Compose titles, counters, comparison bars, flows, image zooms, and lower thirds.
 - ✅ Estimate rendering time and disk space; resume interrupted exports with validated frames.
-- ✅ A standalone music workbench with original motifs, chord voicings, section arrangements, A/B comparison, stems, video sync, and WAV/MIDI export.
+- ✅ A built-in CC0 business music library: five produced tracks, audition and selection, 60-second loop sources, and 5/10-minute crossfaded rotation; the 2.54MB sample bank is gone.
 - ✅ Check and deliver the HTML preview first; run smoke export and full verification after user approval.
 - ✅ Preview without FFmpeg; let the agent prepare export dependencies after approval. No npm packages are required.
 
@@ -54,7 +54,7 @@ html-to-video/
 ├── brand/                   # Monochrome wordmarks and color square icons
 ├── templates/               # Directly playable project template
 ├── scripts/                 # Initialize, check, export, and verify
-├── workbench/               # Standalone original-score workbench
+├── workbench/               # Audition and selection page for the business music library
 ├── references/              # Rendering, audio, and troubleshooting
 ├── examples/
 │   └── deepseek-flash-4.1-1017-abyss/  # Source, soundtrack, MP4, and preview GIF
@@ -91,12 +91,14 @@ Run these commands from the repository root.
 
 ```bash
 node scripts/init.mjs my-video --format landscape --fps 30 --duration 30
-node scripts/check.mjs my-video --format landscape --out output/my-preview
+node scripts/check.mjs my-video --format landscape --out output/my-preview --quick
 ```
 
-Edit `my-video/project.js`, add local assets, and inspect `sheet.png` and `check-report.json`. Give the user `my-video/index.html` to open, play, pause, seek, and listen. **Stop here and wait for approval of the actual result.** Apply requested changes to HTML and preview again. An HTML-only request is complete at this stage.
+Edit `my-video/project.js` and add local assets; `--quick` only checks `file://` resources, play/pause/seek/replay, and the first frame in a few seconds. It does not run full determinism or generate `sheet.png`. Give the user `my-video/index.html` to open, play, pause, seek, and listen. **Stop here and wait for approval of the actual result.** Apply requested changes to HTML and quick-check again. The page the user sees is the final preview; do not rewrite it just to run checks. An HTML-only request is complete at this stage.
 
 After the user approves the current HTML, check export dependencies and run the following commands. Continue to the full export once the two-second smoke export passes:
+
+Use the full `check.mjs` (without `--quick`) only for async media, nondeterministic rendering, font risk, or when a `sheet.png` overview is requested. Export already samples determinism and verifies the result, so do not repeat the full check before the preview.
 
 ```bash
 node scripts/doctor.mjs
@@ -132,16 +134,16 @@ Load the generated subtitle JS before `project.js` and set `captions: window.VID
 
 ## 6. Configuration
 
-### Standalone music workbench
+### Business music library
 
-Open [workbench/index.html](workbench/index.html). Choose cinematic, warm, or electronic scoring, then adjust tempo, key, motif development, energy, and space. Bundled multi-zone piano, string, and bass samples can be compared with lightweight synthesis. The piano roll, sections, rendered waveform, and six stem controls show how the arrangement works. Compare A/B or import a local video for synchronized playback. See the [sample credits and license](workbench/SAMPLES-LICENSE.txt).
+Open [workbench/index.html](workbench/index.html) to audition five FreePD CC0 business tracks (technology, data/information systems, product, brand, and science). Choose the tracks, duration, and rotation mode, then copy the generated command. Credits, licenses, and sources are in [music licenses](workbench/LICENSES.md).
 
 ```bash
-node scripts/music.mjs init output/my-score --preset cinema --duration 32
-node scripts/music.mjs render path/to/score.json --out path/to/my-video/assets/score.wav
+node scripts/music.mjs list
+node scripts/music.mjs build output/my-video/assets/bgm.m4a --duration 300 --mode rotate
 ```
 
-Save a configuration in the workbench, then render the same arrangement to 48kHz WAV, MIDI, and a video cue timeline. Set the video's `audio.src` to the WAV; mix narration separately when needed. Music preview does not start video export. See [music design and the workbench](references/music.md).
+The 60-second sources are joined with 2-second equal-power crossfades to the requested duration: five minutes rotates the five tracks by default; use `--duration 600` for ten minutes, or `--mode loop` for a more uniform single-track loop. The command writes M4A/WAV, a `.bgm.json` plan, and a `.credits.txt`. Point the video's `audio.src` at the result; mix narration with the audio tools when needed. See [business music and long soundtracks](references/music.md).
 
 ### Tool parameters
 
@@ -201,7 +203,7 @@ WorkBuddy always uses the **flat package**: `SKILL.md`, `references/`, `scripts/
 - [Audio, voiceover, and captions](references/audio.md)
 - [Composable visual components](references/components.md)
 - [Export estimates and recovery](references/export.md)
-- [Original music and the standalone workbench](references/music.md)
+- [Business music library and long soundtracks](references/music.md)
 - [Environment and troubleshooting](references/troubleshooting.md)
 
 ### Brand assets
