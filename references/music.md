@@ -21,7 +21,21 @@
 - 5 首都能单独播放，页面会显示作者、标签和适用场景；
 - 勾选本次要用的曲目，填目标时长、拼接方式和交叉淡化；
 - 页面生成一条可直接复制的 `node scripts/music.mjs build ...` 命令；
-- 页面不在浏览器里生成音频，最终音轨统一由 Node/ffmpeg 生成，保证 HTML 预览、导出和混音使用同一个文件。
+- 本机已有 FFmpeg 时可生成独立音轨。没有 FFmpeg 时用同一套选曲参数生成浏览器配乐脚本。
+
+## 没有 FFmpeg 时交付可试听的 HTML
+
+直接使用随技能包提供的片段，下面命令只依赖 Node，无需下载音频或可执行文件：
+
+```bash
+node scripts/music.mjs preview output/my-video/assets/bgm.js --duration 600 --mode rotate --crossfade 2 --fade 2
+```
+
+1. 在 `index.html` 的 `project.js` 之前加 `<script src="assets/bgm.js"></script>`，在 `VIDEO_PROJECT` 里声明 `audio: window.VIDEO_BGM_AUDIO`。把 `.js`、`.bgm.json` 和 `.credits.txt` 都放进项目交付。无需 HTTP 服务或读取 `file://` JSON。
+2. 双击 `index.html` 并点播放。浏览器首次解码内置 AAC 片段，生成同样时长的 24 kHz 双声道 WAV 音轨供播放和拖动，按指定顺序做等功率交叉淡化和片尾淡出。开始试听可能有短暂准备时间。导出需要 FFmpeg 时也可以读取这条程序化音轨；有旁白需要单独混音时，使用用户已有的成品 master，或待 FFmpeg 可用后生成独立音文件再混音。
+3. `.bgm.json` 中 `audioType: "browser"` 表示音轨由浏览器生成。用 `segments` 中实际曲目和时间范围对照用户指定的章节；明示轮换顺序、交叠、结尾淡出参数，保留 `.credits.txt`。交付时写“浏览器配乐已接入”，如果未实测则注明“待试听”。脚本尚未接入、素材缺失或解码失败时标明“待配乐”或“无声预览”，不要引用不存在的 `bgm.m4a`，拟用曲目与实际随附的署名文件分开注明。
+
+若用户明确要求独立 M4A/WAV 文件，浏览器试听可先交付，独立文件留待相应环境可用时生成。
 
 ## 5 分钟 / 10 分钟长音轨
 
@@ -65,9 +79,9 @@ node scripts/music.mjs build <out.m4a|out.wav> \
 | `--fade` | 1.5 | 开头/结尾淡入淡出 |
 | `--bitrate` | 128k | M4A 码率；源是 48kbps，没必要盲目拉高 |
 
-输出 `.m4a` 时同时写：
+两种构建方式都会写：
 
-- `<out>.bgm.json`：曲目顺序、时长、交叉淡化参数；
+- `<out>.bgm.json`：音轨类型、曲目顺序和时间范围、时长与淡化参数；
 - `<out>.credits.txt`：作者、来源和 CC0 声明。
 
 ## 接入视频

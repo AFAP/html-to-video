@@ -60,8 +60,7 @@
 </header>
 <main>
   <div class="notice">
-    <b>先试听，再复制命令。</b> 这里只放 5 首成品曲的 60 秒片段；5/10 分钟长片由 <code>scripts/music.mjs build</code> 在项目里用 <b>2 秒等功率交叉淡化</b>接起来。默认轮换 5 首，也可以单曲循环；不会硬切或留静音缝。授权为 FreePD CC0 1.0，可商用、可修改、可再分发。<br>
-    <b>为什么不是生成器：</b>程序化采样库已移除；这 5 首是成熟编曲，比继续叠采样更轻、更稳。
+    <b>先试听，再复制命令。</b> 5 首曲目各提供 60 秒片段，默认用 <b>2 秒等功率交叉淡化</b>轮换拼接。输出路径改为 <code>.js</code> 即可生成无需 FFmpeg 的 HTML 预览配乐。曲目授权为 FreePD CC0 1.0。
   </div>
 
   <section class="grid" id="grid" aria-label="可选配乐"></section>
@@ -84,7 +83,7 @@
       <input id="crossfade" type="number" min="0.5" max="10" step="0.5" value="2">
     </div>
     <div class="field">
-      <label for="output">输出路径</label>
+      <label for="output">输出路径（.m4a / .wav / .js）</label>
       <input id="output" type="text" value="output/my-video/assets/bgm.m4a" spellcheck="false">
     </div>
   </section>
@@ -93,7 +92,7 @@
     <h2>在技能根目录执行</h2>
     <pre id="command"></pre>
     <div class="row"><button class="primary" id="copy">复制命令</button><span class="note" id="selection-note"></span></div>
-    <p class="note">输出可在项目 <code>audio.src</code> 直接引用；有旁白时用 <code>mix-audio.mjs</code> 压低配乐。5 分钟以上不建议再缩短交叉淡化，否则接缝会更明显。</p>
+    <p class="note">音频文件接入 <code>audio.src</code>。预览配乐脚本在 <code>project.js</code> 前加载，声明 <code>audio: window.VIDEO_BGM_AUDIO</code>。</p>
   </section>
 
   <footer>
@@ -149,10 +148,11 @@
     const output = $('output').value.trim() || 'output/my-video/assets/bgm.m4a';
     if (!ids.length) return { text: '至少选择一首曲目', ids, duration, mode };
     const outputArg = /\s/.test(output) ? '"' + output.replaceAll('"', '\\"') + '"' : output;
-    const args = ['node scripts/music.mjs build ' + outputArg, '--duration ' + duration];
+    const action = /\.js$/i.test(output) ? 'preview' : 'build';
+    const args = [`node scripts/music.mjs ${action} ${outputArg}`, '--duration ' + duration];
     if (ids.length && ids.length < tracks.length) args.push('--tracks ' + ids.join(','));
     args.push('--mode ' + mode, '--crossfade ' + crossfade);
-    return { text: args.join(' \\\n  '), ids, duration, mode };
+    return { text: args.join(' '), ids, duration, mode };
   }
 
   function updateCommand() {

@@ -1,4 +1,4 @@
-# HTML 视频制作器 · HTML Video Creator
+# 视频制作器 · HTML Video Creator
 
 <div align="center">
   <a href="README.md">中文</a> · <b>English</b>
@@ -96,6 +96,8 @@ node scripts/init.mjs my-video --format landscape --fps 30 --duration 30
 Edit `my-video/project.js` and add local assets. Once the first frame is visible and playback starts, share `my-video/index.html` or a clickable preview. Apply feedback to the HTML and share the updated version as soon as it plays. An HTML-only request is complete at this stage.
 
 To troubleshoot preview assets or playback, run `node scripts/check.mjs my-video --format landscape --out output/my-preview --quick`. It checks play, pause, seek, and replay on the preview page and saves the first frame.
+
+When headless Chrome or Edge is unavailable, `--quick` writes a static report. You can also run `--static` directly, then share the HTML for visual and audio checks in an ordinary browser. Without FFmpeg, use `node scripts/music.mjs preview my-video/assets/bgm.js --duration 600 --mode rotate` to generate a ten-minute browser soundtrack. See the [music integration steps](references/music.md#没有-ffmpeg-时交付可试听的-html).
 
 After the user approves the current HTML, check export dependencies and run the following commands. Continue to the full export once the two-second smoke export passes:
 

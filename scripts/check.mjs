@@ -2,17 +2,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { args, allowArgs, format, main, writeJson } from './lib-cli.mjs';
-import { launch } from './lib-chrome.mjs';
+import { BrowserUnavailableError, launch } from './lib-chrome.mjs';
 import { htmlFile, openProject, frame, sampleFrames, deterministic, playbackCheck } from './lib-project.mjs';
+import { staticCheck } from './lib-static-check.mjs';
 await main(async () => {
-  const o = args(undefined, ['quick']); allowArgs(o, ['format', 'out', 'quick']);
-  if (o._.length !== 1) throw Error('用法：node scripts/check.mjs <项目或HTML> [--format portrait] [--out 目录] [--quick]');
+  const o = args(undefined, ['quick', 'static']); allowArgs(o, ['format', 'out', 'quick', 'static']);
+  if (o._.length !== 1 || (o.quick && o.static)) throw Error('用法：node scripts/check.mjs <项目或HTML> [--format portrait] [--out 目录] [--quick|--static]');
   const file = htmlFile(o._[0]), mode = format(o.format);
   const out = path.resolve(o.out || path.join('output', 'preview-' + mode));
   fs.mkdirSync(out, { recursive: true });
-  const browser = await launch();
-  const report = { ok: false, file, format: mode, quick: !!o.quick, checkedAt: new Date().toISOString() };
+  const report = { ok: false, file, format: mode, quick: !!o.quick, verification: 'browser', checkedAt: new Date().toISOString() };
+  let browser;
+  function checkWithoutBrowser() {
+    report.verification = 'static-only';
+    report.static = staticCheck(file);
+    if (report.static.issues.length) throw Error('静态检查未通过：' + report.static.issues.join('；'));
+    report.ok = true;
+    console.log('静态检查通过：入口、普通脚本语法及已声明资源。首帧、播放和声音待普通浏览器确认：' + file);
+  }
   try {
+    if (o.static) { checkWithoutBrowser(); return; }
+    browser = await launch();
     const p = await openProject(browser, file, mode, !report.quick);
     report.meta = p.meta;
     if (report.quick) {
@@ -45,6 +55,18 @@ await main(async () => {
     fs.writeFileSync(path.join(out, 'sheet.png'), await sheet.screenshot());
     report.ok = true;
     console.log('通过：file:// 资源、乱序定位、播放/暂停/拖动/重播。请目检 ' + path.join(out, 'sheet.png'));
-  } catch (e) { report.error = e.message; throw e; }
-  finally { writeJson(path.join(out, 'check-report.json'), report); await browser.close(); }
+  } catch (error) {
+    if (o.quick && error instanceof BrowserUnavailableError) {
+      report.browserError = error.message;
+      console.warn('无头浏览器不可用，改用静态检查：' + error.message);
+      try { checkWithoutBrowser(); return; }
+      catch (staticError) { report.error = staticError.message; throw staticError; }
+    }
+    report.error = error.message;
+    throw error;
+  }
+  finally {
+    try { writeJson(path.join(out, 'check-report.json'), report); }
+    finally { await browser?.close(); }
+  }
 });

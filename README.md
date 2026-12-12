@@ -1,4 +1,4 @@
-# HTML 视频制作器 · HTML Video Creator
+# 视频制作器 · HTML Video Creator
 
 <div align="center">
   <b>中文</b> · <a href="README.en.md">English</a>
@@ -96,6 +96,8 @@ node scripts/init.mjs my-video --format landscape --fps 30 --duration 30
 修改 `my-video/project.js` 并添加本地素材。确认首帧可见、页面能开始播放，就把 `my-video/index.html` 或可点击的预览入口给用户。有反馈时直接更新 HTML，能播就发新版。只需要 HTML 时即可完成交付。
 
 排查预览资源或播放器问题时，可运行 `node scripts/check.mjs my-video --format landscape --out output/my-preview --quick`。它使用普通预览页面检查播放、暂停、拖动和重播，并保留首帧图。
+
+无头浏览器被限制时，`--quick` 会写入静态核对报告，也可直接用 `--static`。静态通过后可先交付页面，首帧、播放和声音待普通浏览器实测。没有 FFmpeg 时，可用 `node scripts/music.mjs preview my-video/assets/bgm.js --duration 600 --mode rotate` 生成 10 分钟浏览器配乐。接入方法见 [商务配乐曲库](references/music.md#没有-ffmpeg-时交付可试听的-html)。
 
 用户确认当前 HTML 后，再检查导出环境并运行以下命令；两秒试导出通过后直接继续全片导出：
 

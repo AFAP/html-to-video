@@ -72,7 +72,34 @@ test('字幕转换可直接加载到 file:// 项目，拒绝覆盖输出', () =>
     const before = fs.readFileSync(out); assert.notEqual(call().status, 0); assert.deepEqual(fs.readFileSync(out), before);
   } finally { clean(dir); }
 });
-test('混音规划保留素材起点、裁剪、淡入淡出，并仅压低配乐', () => {
+test('无浏览器时快检写静态报告并识别缺失的动态资源', () => {
+  const dir = temp();
+  try {
+    const project = path.join(dir, 'preview'), reportDir = path.join(dir, 'report');
+    const run = (...args) => spawnSync(process.execPath, args, {
+      cwd: root, encoding: 'utf8', windowsHide: true,
+      env: { ...process.env, CHROME_PATH: path.join(dir, 'browser-unavailable'), FFMPEG: path.join(dir, 'no-ffmpeg'), FFPROBE: path.join(dir, 'no-ffprobe') }
+    });
+    assert.equal(run('scripts/init.mjs', project).status, 0);
+    fs.writeFileSync(path.join(project, 'preview-assets.json'), '["cover.svg"]');
+    fs.writeFileSync(path.join(project, 'cover.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const check = flag => run('scripts/check.mjs', project, '--out', reportDir, flag);
+    const readReport = () => JSON.parse(fs.readFileSync(path.join(reportDir, 'check-report.json'), 'utf8'));
+    const quick = check('--quick');
+    assert.equal(quick.status, 0, quick.stderr);
+    const report = readReport();
+    assert.equal(report.verification, 'static-only');
+    assert.match(report.browserError, /CHROME_PATH/);
+    assert.equal(report.playback, undefined);
+    assert.ok(report.static.resources.includes('cover.svg'));
+    assert.ok(report.static.resources.includes('project.js'));
+    fs.unlinkSync(path.join(project, 'cover.svg'));
+    assert.equal(check('--static').status, 1);
+    assert.match(readReport().error, /cover\.svg.*找不到资源/);
+    assert.equal(readReport().browserError, undefined);
+  } finally { clean(dir); }
+});
+test('混音规划保留素材起点、裁剪、循环、淡入淡出，并仅压低配乐', () => {
   const dir = temp();
   try {
     fs.writeFileSync(path.join(dir, 'voice.wav'), 'fixture'); fs.writeFileSync(path.join(dir, 'music.wav'), 'fixture');

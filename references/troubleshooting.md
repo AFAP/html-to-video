@@ -4,9 +4,9 @@
 
 ## 环境
 
-初始化需要 Node.js ≥22，HTML 播放只需浏览器；自动检查需要 Node.js 与 Chrome 或 Edge。用户确认 HTML 并进入 MP4 导出阶段后，才需要带 libx264/AAC 的 FFmpeg 与 ffprobe。脚本没有 npm 运行依赖；`npm install` 不会安装浏览器或 FFmpeg。不要因为缺少导出工具阻断 HTML 创作、预览与交付；若制作预览音轨本身需要 FFmpeg，可按需准备。
+初始化和静态检查需要 Node.js ≥22。HTML 播放只需普通浏览器。`--quick` 的自动播放检查需要可启动的 Chrome 或 Edge。HTML 阶段可以复用已有 FFmpeg 来生成独立音轨，命令不可用时直接采用 [浏览器配乐](music.md#没有-ffmpeg-时交付可试听的-html)。只有用户确认当前 HTML、进入 MP4 导出阶段后，才准备缺失的 FFmpeg / ffprobe。脚本没有 npm 运行依赖。
 
-缺少 FFmpeg / ffprobe **由 agent 自行解决，不把安装任务转交给用户**。先检查环境变量、PATH、已有软件目录，复用可用版本。没有可用版本时：
+进入 MP4 导出阶段后，先检查环境变量、PATH 和已有软件目录，复用可用版本。缺少 FFmpeg / ffprobe 时由 agent 按当前权限准备：
 
 1. 判断操作系统和 CPU 架构，访问 [FFmpeg 官方下载入口](https://ffmpeg.org/download.html) 选择它链接的构建来源。不要硬编码“最新版本号”或下载第三方一键安装脚本。
 2. Windows 优先下载 [Gyan release essentials ZIP](https://www.gyan.dev/ffmpeg/builds/)，同时获取发布方对应的 SHA-256；校验一致后解压至当前项目 `.cache/ffmpeg/`，将 ffmpeg 和 ffprobe 放在其 `bin/`，或用 `HTML_VIDEO_FFMPEG_DIR` 指向解压后的 bin。这样无需管理员权限或修改系统 PATH。
@@ -15,7 +15,7 @@
 
 Windows 便携构建可从 `https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip` 下载，校验文件地址追加 `.sha256`。每次下载时重新获取校验值并检查 HTTP 成功状态，校验通过后再解压。解压与清理路径留在预定缓存目录内。
 
-网络或权限被环境阻断时，先尝试允许的已有安装、便携构建或包管理器；仍不可行才报告具体阻断，HTML 创作可继续，不能声称 MP4 已导出。
+网络或权限阻断安装时报告具体阻断，保留已可交付的 HTML、配乐计划和用户要求的说明。MP4 等环境可用后接着导出。
 
 工具先读取显式环境变量，再查 PATH、`.cache/ffmpeg/bin` 和常见浏览器安装位置；ffprobe 可在 ffmpeg 的同级目录找到。`HTML_VIDEO_FFMPEG_DIR` 可指定任意已准备好的 bin 目录。显式变量指向错误文件时立即报错，不用其他路径掩盖配置错误。
 
@@ -30,11 +30,18 @@ node scripts/doctor.mjs
 
 macOS/Linux 用 `export FFMPEG=/实际路径/ffmpeg` 等方式设置路径。在目标机器运行 doctor 和两秒试导出，确认依赖、截图与编码可用后再导出全片。doctor 只执行检查；由调用技能的 agent 准备缺失依赖。
 
+## 预览检查降级
+
+1. `check.mjs --quick` 成功使用浏览器时，报告为 `verification: "browser"`。无头进程启动、调试连接初始化失败时，它会在 `check-report.json` 记录原因，执行静态核对。已知受限环境可以直接运行 `node scripts/check.mjs <项目目录> --static --out <报告目录>`。普通全量检查遇到浏览器出错仍会失败。
+2. 静态通过条件是 HTML 有画面入口和播放器控件，已加载的普通 JavaScript 脚本语法正确，HTML/CSS 可识别的本地依赖和列出的动态资源齐全。项目脚本动态引用音轨、字体、视频或图片时，可以在入口目录放 `preview-assets.json`，内容是相对于该目录的路径数组，例如 `["assets/voice.wav", "assets/cover.png"]`。静态工具不执行项目代码。
+3. 报告 `verification: "static-only"` 时，`ok: true` 表示静态项通过。首帧、亮度、布局、播放、暂停、拖动、重播、音轨与声音仍需实际浏览器确认。如果代理有普通浏览器可用，打开 `index.html` 检查首帧，播放后暂停、跳到一处章节并重播，有声音则试听开头、过渡和结尾。代理没有浏览器时，将这些项目标为待实测。
+4. 可尝试一次环境已有的另一款浏览器或有效 `CHROME_PATH`。仍无法启动时，停止排障，先给用户真实预览入口、静态报告和用户指定的正文（包括指定位置的 Markdown）。无需为预览安装 Puppeteer、手写 CDP 或循环截图。自动检查若发现实际资源或脚本缺失，修复这些问题再交付。
+
 ## 症状表
 
 | 症状 | 优先检查 |
 | --- | --- |
-| 浏览器提前退出、CDP 连接失败 | 浏览器路径、进程启动权限、环境对本地 WebSocket/临时配置目录的限制；doctor 会真实启动浏览器。受限代理环境中用其正规权限机制运行，勿给技能添加自动绕过权限的步骤 |
+| 浏览器提前退出、CDP 连接失败 | 检查浏览器路径、临时配置目录和本地 WebSocket 权限。Windows Edge 启动器可能以 0 退出后交给后继进程，工具会短暂等待调试端口。启动仍失败时采用上述静态核对并交付预览 |
 | HTML 首帧空白 | project.js 加载顺序、控制台异常、setup 是否建好 stage、render(0) 是否真的有内容 |
 | 双击打不开，HTTP 才能用 | fetch 本地 JSON、ES module、绝对路径、CDN、字体跨源；改为本地普通脚本/内嵌数据，迁移好再跑 check |
 | 文字换行或超出边界 | 当前机器字体与字号、画幅分支、Canvas measureText 或 DOM 包围盒；横竖屏分别修布局，不以整体拉伸解决 |

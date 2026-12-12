@@ -5,10 +5,17 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { browserPath } from './lib-machine.mjs';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+export class BrowserUnavailableError extends Error {}
+
 export async function launch() {
-  const exe = browserPath();
-  if (!exe) throw Error('找不到 Chrome/Edge；设置 CHROME_PATH 或运行 doctor');
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'html-video-'));
+  let exe, profile;
+  try {
+    exe = browserPath();
+    if (!exe) throw Error('找不到 Chrome/Edge');
+    profile = fs.mkdtempSync(path.join(os.tmpdir(), 'html-video-'));
+  } catch (error) {
+    throw new BrowserUnavailableError(error.message, { cause: error });
+  }
   const proc = spawn(exe, [
     '--headless=new', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1',
     '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
@@ -22,7 +29,7 @@ export async function launch() {
   const pending = new Map(), listeners = new Map();
   let nextId = 0;
   function rejectPending(message) {
-    for (const p of pending.values()) { clearTimeout(p.timer); p.reject(Error(message)); }
+    for (const p of pending.values()) { clearTimeout(p.timer); p.reject(new BrowserUnavailableError(message)); }
     pending.clear();
   }
   async function cleanup() {
@@ -37,16 +44,26 @@ export async function launch() {
   }
   try {
     let endpoint;
+    let handoffDeadline;
+    const canHandOff = process.platform === 'win32' && /^msedge\.exe$/i.test(path.basename(exe));
     const portFile = path.join(profile, 'DevToolsActivePort');
     for (let i = 0; i < 150; i++) {
       if (spawnError) throw spawnError;
-      if (proc.exitCode !== null) throw Error('浏览器提前退出：' + proc.exitCode);
       if (fs.existsSync(portFile)) {
         // 并行启动多个实例时，Chrome 可能正写这个文件，读失败就等下一轮。
         let text = '';
         try { text = fs.readFileSync(portFile, 'utf8'); } catch { text = ''; }
         const lines = text.trim().split(/\r?\n/);
-        if (lines[0] && lines[1]) { endpoint = `ws://127.0.0.1:${lines[0]}${lines[1]}`; break; }
+        if (/^\d+$/.test(lines[0]) && lines[1]?.startsWith('/devtools/browser/')) {
+          endpoint = `ws://127.0.0.1:${lines[0]}${lines[1]}`;
+          break;
+        }
+      }
+      if (proc.exitCode !== null || proc.signalCode !== null) {
+        // Windows Edge 正常退出的启动器可能已把独立配置目录交给后继进程。
+        if (!canHandOff || proc.exitCode !== 0) throw Error('浏览器提前退出：' + (proc.exitCode ?? proc.signalCode));
+        handoffDeadline ??= performance.now() + 4000;
+        if (performance.now() >= handoffDeadline) throw Error('Edge 启动器退出：0，等待后继进程发布调试端口超时');
       }
       await sleep(100);
     }
@@ -118,5 +135,8 @@ export async function launch() {
         rejectPending('浏览器正在退出'); await cleanup();
       }
     };
-  } catch (e) { await cleanup(); throw e; }
+  } catch (error) {
+    await cleanup();
+    throw new BrowserUnavailableError(error.message, { cause: error });
+  }
 }

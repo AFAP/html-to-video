@@ -2,6 +2,8 @@
 
 新项目已在 `project.js` 前加载 `components.js`，提供全局 `VideoComponents`。已有项目先复制该文件并以普通 script 加载；不需要构建工具。可以与已有 DOM、SVG、Canvas 混用。
 
+标准标题、数字、对比、流程、图片和下三分之一条优先调用本页对应 `scene.*` 方法。任务明确指定这些组件时直接调用，按选定画幅给每块传入 0–1 比例的 `rect`。自定义 DOM、SVG 或 Canvas 用于现成组件无法表达的图层。任务要求每个画面块统一按比例定位时，自定义层也使用百分比或按 `ctx.width` / `ctx.height` 把 0–1 比例换算成像素。
+
 ```js
 let scene;
 window.VIDEO_PROJECT = {
@@ -11,8 +13,10 @@ window.VIDEO_PROJECT = {
     scene = VideoComponents.create(ctx.stage, ctx);
     scene.title({ text: '从想法到成品', subtitle: '一个共用的时间轴', start: 0, end: 4,
       fontSize: 80, rect: { x: 0.08, y: 0.2, width: 0.84, height: 0.3 } });
-    scene.counter({ from: 0, to: 98.6, decimals: 1, suffix: '%', label: '完成率', start: 4, end: 8 });
-    scene.flow({ steps: ['内容', 'HTML', '视频'], start: 8, end: 12 });
+    scene.counter({ from: 0, to: 98.6, decimals: 1, suffix: '%', label: '完成率（示例）', start: 4, end: 8,
+      rect: { x: 0.08, y: 0.24, width: 0.84, height: 0.4 } });
+    scene.flow({ steps: ['内容', 'HTML', '视频'], start: 8, end: 12,
+      rect: { x: 0.08, y: 0.3, width: 0.84, height: 0.28 } });
   },
   render(t) { scene.render(t); }
 };

@@ -1,11 +1,11 @@
 ---
 name: html-to-video
-display_name: HTML 视频制作器
+display_name: 视频制作器
 display_name_en: HTML Video Creator
 description: 用 HTML、CSS、SVG 或 Canvas 制作介绍视频、科普动画、动态演示和宣传短片，或将已有网页动画导出为 MP4；需要配乐时从内置 CC0 商务曲库选择并生成 5/10 分钟长音轨。先交付可直接播放的 HTML 供用户查看效果，确认后再逐帧导出视频。
 description_zh: 用代码制作可直接播放、暂停和拖动的 HTML 视频，支持全高清横屏、竖屏、字幕与内置 CC0 商务配乐曲库。先在浏览器看效果、试听音乐，确认满意后再导出 MP4。
 description_en: Create playable, seekable HTML videos with full-HD landscape or portrait layouts, captions and a bundled CC0 business music library. Review the HTML and audition the music first, then export MP4.
-version: 2.0.0
+version: 2.0.1
 author: 阿富
 examples_zh:
   - "把这份销售数据做成 45 秒的横屏数据汇报，重点讲清同比变化和三个关键指标，先给我 HTML 预览。"
@@ -25,7 +25,7 @@ disable-model-invocation: true
 ## 先预览，确认后导出
 
 - 默认先交付可播放的 HTML 源项目。提供 `index.html` 的可点击路径或环境支持的浏览器预览入口，说明如何播放、暂停、拖动与试听，让用户检查画面、文字、节奏和声音；关键帧总览仅作补充。
-- HTML 能打开、看到首帧并开始播放后，立即把预览入口或 `index.html` 路径发给用户。只需要 HTML 的任务即可交付。目标包含 MP4 时，等待用户确认当前预览。首次提出“做一个视频”或“做成 MP4”只表示目标格式，不代替对实际效果的确认；未确认前不运行 `export.mjs`，包括两秒试导出，也不提前准备仅导出需要的 FFmpeg / ffprobe。
+- HTML 就绪后立即给出预览入口或 `index.html` 路径。有普通浏览器时确认首帧和播放；代理无法运行浏览器时，做一次静态核对后交付可打开的项目和用户要求的正文，说明由谁在浏览器实测。目标包含 MP4 时，等用户确认当前预览后才运行 `export.mjs` 或准备缺失的 FFmpeg / ffprobe。
 - 用户反馈后更新 HTML，确认新版能播放就发更新预览。按同样方式迭代，直到用户确认当前版本可以导出。
 - 目标已包含 MP4 时，用户对当前预览明确回复“效果没问题”“可以导出”等，即可进入导出阶段，无须再问一次。用户已看过当前 HTML 并明确要求导出时也直接继续。只需要 HTML 的任务在预览交付后完成。
 
@@ -60,8 +60,8 @@ disable-model-invocation: true
 - **已有 HTML 动画要导出**：读 @references/rendering-contract.md，把动画改为可由绝对秒数定位，并接入统一播放器。改变了画面、节奏或声音时先提供更新后的 HTML 预览；已确认的当前版本可直接导出。不要直接录屏后当作逐帧导出。
 - **使用 DOM/CSS、SVG、Canvas 或混合画面**：都放在同一个 `#stage`，实现同一个 `VIDEO_PROJECT.render(t, context)`；按渲染契约准备资源，不需要先转成 Canvas。
 - **添加旁白、音乐或字幕**：读 @references/audio.md。用 `scripts/mix-audio.mjs` 将素材混成预览与导出共用的 master；字幕优先声明 `VIDEO_PROJECT.captions`，支持 SRT 导入和 SRT/VTT 交付。
-- **配乐 / 长音轨**：读 @references/music.md。打开 `workbench/index.html` 试听 5 首商务曲目，勾选曲目和时长；用 `node scripts/music.mjs build 项目/assets/bgm.m4a --duration 300 --mode rotate` 生成 5 分钟长音轨，再接入 `audio.src`。默认 2 秒交叉淡化轮换，单曲循环用 `--mode loop`；不自动导出 MP4。
-- **组合标题、数字、对比图、流程或图片运镜**：读 @references/components.md，使用模板自带的 `VideoComponents`，按内容组合并定制样式。
+- **配乐 / 长音轨**：读 @references/music.md。按需试选内置曲目。已有可用 FFmpeg 时可用 `music.mjs build` 输出长音轨；预览阶段缺少或无法运行时直接用 `music.mjs preview` 打包浏览器配乐，再随 HTML 交付轮换计划和署名。
+- **组合标题、数字、对比图、流程或图片运镜**：读 @references/components.md。现成组件能表达时优先使用并传入比例 `rect`。用户明确要求使用指定组件或所有画面块统一用 0–1 比例时，逐块落实；自定义图层也遵守用户指定的坐标规则。
 - **估算导出或中断后继续**：读 @references/export.md。用户确认后可用 `--estimate` 预估；同版本续跑加 `--resume`，变化后换新输出目录。
 - **检查失败或导出异常**：读 @references/troubleshooting.md，根据报告修复，不通过降低验收门槛掩盖问题。
 
@@ -70,7 +70,7 @@ disable-model-invocation: true
 以下命令均在 **本 SKILL.md 所在目录** 执行。项目目录与技能目录分开；工具不需要复制进每一个作品。
 
 1. 按上方引导补齐必要需求，形成创作简报。**单次只制作一个画幅**。用户未说明画幅且上下文也不能确定时，先问：“这条做 1920×1080 横屏（推荐），还是 1080×1920 竖屏？”可与时长等问题合并询问；等待回答时可整理内容与事实。用户已有选择就不再问；明确让 agent 决定时默认横屏。默认 30fps，运动密集的作品可用 60fps。只有用户明确要求双版本时，才分别制作、导出和验收。
-2. 按简报写简短分镜表：每幕的起止秒数、要表达的内容、画面变化、声音与事实来源，让用户选择的节奏、风格和色系具体落到镜头。事实性介绍核对型号、日期、数值和来源；不要用想象的参数填空。简单动画可直接写进项目，无须额外规划文件。
+2. 按简报写简短分镜表：每幕的起止秒数、要表达的内容、画面变化、声音与事实来源。保留用户给定的章节和段落顺序。缺少事实数据时写“未提供”或“待核实”，用定性描述或省略相应图表，不自行填写业务数值或算出趋势。只有用户授权使用示例数据时才使用，并在画面和说明中标注“模拟数据”。
 3. 创建 HTML 项目；初始化只需 Node.js ≥22，播放只需浏览器，自动检查另需 Chrome/Edge：
 
    ```bash
@@ -78,14 +78,14 @@ disable-model-invocation: true
    ```
 
    初始化只接受新目录，产出 `index.html`、`project.js`、`runtime.js`、`player.css`、`captions.js`、`components.js`。浏览器资源使用项目内相对路径；直接双击 `index.html` 就能看到首帧并播放、暂停、拖动、重播。全屏预览复用底部控制条，样式与窗口预览一致，只保留画面和一条浮动控制条，可播放/暂停、查看时间码、拖动进度或退出。竖屏项目在初始化、检查和导出命令中统一使用 `--format portrait`。
-4. 创作 `project.js`，必要时增加本地图片、字体、CSS、脚本。`setup()` 只做初始化和静态预计算；`render(t)` 完整计算指定时刻的状态。时长、fps、章节和音轨在 `VIDEO_PROJECT` 统一声明，工具从页面读取。配乐需要踩点时，将 BPM、章节与重音 cue 放在共用时间表中，供画面和声音读取；按 [音画对齐方法](references/audio.md#音画对齐) 制作音轨。需要配乐时，按 [商务配乐曲库](references/music.md) 试听选曲，用 `node scripts/music.mjs build 项目/assets/bgm.m4a --duration 300 --mode rotate` 生成与片长匹配的长音轨后接入 `audio.src`；5/10 分钟长片不要再拿 60 秒源直接硬循环。
-5. **HTML 能播就交付预览。** 打开实际页面，确认首帧有内容、能开始播放，立即提供可点击的预览入口或 `index.html` 路径，简述片长、画幅和声音状态。排查预览问题时可选用下面的命令，检查 `file://` 页面的资源、播放、暂停、拖动和重播，并保留首帧。只要实际页面可正常播放，自动检查不可用或尚未完成也可以先交付。
+4. 创作 `project.js`，按需增加本地图片、字体、CSS、脚本。`setup()` 只做初始化和静态预计算；`render(t)` 完整计算指定时刻的状态。时长、fps、章节和实际音轨由 `VIDEO_PROJECT` 声明。按 [商务配乐曲库](references/music.md) 生成与片长匹配的配乐，并把实际曲目顺序、章节与时间范围、淡出参数和署名对应起来。音轨尚未生成或未接入时，文件头和交付说明写“待配乐”或“无声预览”，曲目只标为拟用，勿声明不存在的 `audio.src` 或声称授权记录已随包提供。
+5. **先交付 HTML 和用户指定的正文。** 打开实际页面，确认首帧有内容、能开始播放，立即提供可点击的预览入口或 `index.html` 路径。需要排查预览时可运行 `--quick`。无头浏览器启动或连接失败会降级到静态核对；也可直接运行 `--static`。静态报告只验证结构、脚本语法和已声明资源，实际播放、布局和声音待浏览器实测。遇到环境限制，按[降级检查](references/troubleshooting.md#预览检查降级)交付，不反复安装工具或抽帧调参。
 
    ```bash
    node scripts/check.mjs "path/to/my-video" --format landscape --out output/my-preview --quick
    ```
 
-6. **根据反馈更新预览。** 修改后确认新版可以播放，立即把更新后的预览发给用户。只需要 HTML 时即可完成交付。需要 MP4 时，等用户实际看过并确认当前版本后再进入下一步。
+6. **根据反馈更新预览。** 修改后按第 5 步核对，立即把新版发给用户。只需要 HTML 时即可完成交付。需要 MP4 时，等用户实际看过并确认当前版本后再进入下一步。
 7. **仅在用户确认当前 HTML、且交付目标包含 MP4 后**，检查导出环境：
 
    ```bash
@@ -150,7 +150,7 @@ disable-model-invocation: true
 | `captions.srt` + `captions.vtt` | 声明统一字幕轨时，导出后生成的旁挂字幕；画面也已包含字幕 |
 | `frames/`、`samples/`、可选 `master.wav` | 复查材料；交付后可按需清理 frames，保留 samples 才能重跑样本验收 |
 
-影响当前交付物打开或播放的问题应先修复，导出检查的失败项在交付 MP4 前修复。语义正确性、审美、语音质量和全片响度需要实际观看和试听。说明影响当前交付物的已知问题或未完成的检查。需要 MP4 时，在预览交付时说明待确认后再导出。
+影响当前交付物打开或播放的问题应先修复，导出检查的失败项在交付 MP4 前修复。按用户约定交付正文的语言、篇幅、列表或表格和文件位置。指定 `./output` 下的 Markdown 时，实际写出该文件并给链接，写明预览路径、实际章节、选曲与参数、署名路径及实测状态；仅在相关时列出缺项或待确认项。用户要求简短或不贴源码时，保留简短正文和产物链接。依赖受限也交付已完成的正文和预览文件，区分实测、静态核对和待实测的项目。
 
 ## 参数与环境
 
@@ -161,7 +161,7 @@ disable-model-invocation: true
 - `templates/`：可直接双击预览播放器的示例（未初始化时使用演示参数），也是 `init.mjs` 的复制源。
 - `scripts/init.mjs`：创建独立项目，拒绝覆盖已有目录。
 - `scripts/doctor.mjs`：检查依赖及编码器，实际启动临时浏览器截图。
-- `scripts/check.mjs`：`--quick` 可用于排查预览资源和播放问题。完整模式检查乱序确定性并生成关键帧总览，用于确认预览后按需检查导出。
+- `scripts/check.mjs`：`--quick` 用真实浏览器检查预览，环境不可用时写静态报告。`--static` 只用 Node 核对结构和资源。完整模式用于确认预览后按需检查导出。
 - `scripts/export.mjs`：逐帧渲染（默认 4 路并行）、可选音轨、合成与自动验收。
 - `scripts/lib-parallel.mjs`：并行路数、帧分片与多浏览器实例调度。
 - `scripts/captions.mjs`：SRT/JSON 字幕转换为可直接加载的 JS 或 SRT/VTT。
