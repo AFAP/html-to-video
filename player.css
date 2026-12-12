@@ -1,0 +1,46 @@
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#e9edf2;color:#172235;font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif}body{padding:20px}button,a,input{font:inherit}button,a{touch-action:manipulation}button{border:1px solid #cdd5e0;border-radius:7px;background:#fff;color:#1f2e45;padding:9px 14px;cursor:pointer}button:hover{background:#edf3ff}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2269e8;outline-offset:3px}#player{max-width:1400px;margin:auto}.toolbar{display:flex;align-items:center;justify-content:space-between;padding:0 0 14px;gap:20px}.toolbar nav{display:flex;gap:16px}.toolbar a{color:#345170;text-decoration:none;font-size:14px}#viewport{height:min(72vh,820px);min-height:240px;display:flex;align-items:center;justify-content:center;background:#d9e0e9;border-radius:12px;overflow:hidden}#stage{position:relative;flex-shrink:0;overflow:hidden;transform-origin:center center;background:#0a1225}#stage>canvas{display:block;width:100%;height:100%}#controls{display:flex;align-items:center;gap:10px;margin-top:14px;padding:8px 12px;background:rgba(255,255,255,.82);border:1px solid #d5dde8;border-radius:10px}#progress{min-width:50px;flex:1;accent-color:#315feb}#time{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}#chapters{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#chapters button{background:transparent;font-size:12px;padding:6px 10px;border-color:#c6d0df}#status,.hint{font-size:12px;color:#56667d;line-height:1.6;margin:10px 0}#status.error{color:#a52121}body.export{margin:0;padding:0;background:#000;overflow:hidden}body.export #player{max-width:none;margin:0}body.export #viewport{display:block;height:auto;min-height:0;background:none;border-radius:0;overflow:visible}body.export #stage{transform:none!important;margin:0}body.export .toolbar,body.export #controls,body.export #chapters,body.export #status,body.export .hint{display:none}@media(max-width:600px){body{padding:10px}#controls{flex-wrap:wrap}#progress{order:2;flex-basis:100%}.toolbar strong{font-size:13px}button{padding:8px 10px}#viewport{height:66vh}}
+/* 原生滑块保留连续输入，显示层跟随最后提交的画面。 */
+.scrubber{position:relative;min-width:50px;flex:1}
+.scrubber input{display:block;width:100%;margin:0;accent-color:#315feb}
+.scrubber #progress{opacity:0}
+#progress-position{position:absolute;inset:0;pointer-events:none}
+#progress:focus-visible + #progress-position{outline:3px solid #2269e8;outline-offset:3px}
+@media(max-width:600px){.scrubber{order:2;flex-basis:100%}}
+/* 全屏：画面铺满；底部控制条复用窗口预览的 #controls，只改变浮层位置与显隐 */
+#player:fullscreen{background:#000;padding:0;display:block}
+#player:fullscreen .toolbar,#player:fullscreen #chapters,#player:fullscreen #status,#player:fullscreen .hint{display:none}
+#player:fullscreen #viewport{position:absolute;inset:0;height:auto;min-height:0;background:#000;border-radius:0}
+#player:fullscreen #controls{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));z-index:5;width:min(92%,920px);margin:0;transform:translate(-50%,10px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,transform .22s ease,visibility .22s}
+#player:fullscreen #controls.is-visible{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}
+/* 审片控件在正常和全屏模式共用。同一行容不下时让进度条独占一行。 */
+#status:empty{display:none}
+#controls{color:#182c49;font-size:14px}
+#controls button,#speed,#mixer summary{font:inherit;white-space:nowrap;padding:8px 12px;border-radius:7px;line-height:20px}
+#controls #play{background:#2657db;border-color:#2657db;color:white}
+#speed,#mixer summary{cursor:pointer;background:white;color:inherit;border:1px solid #cdd5e0}
+#speed:focus-visible,#mixer summary:focus-visible{outline:3px solid #2269e8}
+#mute:disabled{color:#8492a8;cursor:default;background:transparent}
+#mute[aria-pressed=true]{background:#e4ebff;color:#1846bf}
+#frame-index{font:12px ui-monospace,Consolas,monospace;color:#52688b;font-variant-numeric:tabular-nums}
+#mixer{position:relative}
+#mixer summary{list-style:none}
+#mixer>div{position:absolute;z-index:2;right:0;bottom:calc(100% + 10px);background:#fff;border:1px solid #d5dde8;padding:16px;box-shadow:0 8px 36px #0c1e4830;border-radius:12px}
+#mixer label:not([hidden]){display:flex;gap:12px;align-items:center;margin-bottom:10px;white-space:nowrap}
+#mixer output{width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+#mixer input{accent-color:#2657db}
+#mixer small{color:#52688b}
+#player:fullscreen #status.error{display:block;position:absolute;top:1em;left:1em;padding:.5em 1em;background:white}
+@media(max-width:920px){
+  #controls{flex-wrap:wrap;gap:6px}
+  .scrubber{order:-1;flex-basis:100%}
+  #time{margin-left:auto}
+  #mixer>div{position:fixed;bottom:14%;left:50%;right:auto;transform:translateX(-50%)}
+  #player:fullscreen #mixer>div{position:absolute;left:auto;right:-5em;bottom:calc(100% + 8px);transform:none}
+}
+@media(max-width:700px){
+  #controls{padding:8px;justify-content:center;position:relative}
+  #mixer{position:static}
+  #time{margin-left:0}
+  #mixer>div,#player:fullscreen #mixer>div{position:absolute;bottom:calc(100% + 8px);left:50%;right:auto;transform:translateX(-50%)}
+  #controls button,#mixer summary,#speed{font-size:12px;padding:6px}
+}
