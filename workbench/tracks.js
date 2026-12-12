@@ -1,5 +1,6 @@
 /* 商务配乐曲库：60 秒循环源。浏览器双击工作台和 Node 命令行共用这份元数据。 */
 (function (global) {
+  // 从随包片段的频谱起音估算视觉拍点。beatOffset 是当前 60 秒源内的秒数。
   global.BGM_TRACKS = [
     {
       id: 'arpent',
@@ -8,7 +9,7 @@
       file: 'arpent.m4a',
       duration: 60,
       category: 'Electronic',
-      bpm: 120,
+      bpm: 120, beatOffset: 0.023,
       sourceStart: 10,
       gainDb: -4.1,
       tags: ['科技', '创新', '产品', '技术路线'],
@@ -19,6 +20,7 @@
       title: 'Chronos',
       author: 'Alexander Nakarada',
       file: 'chronos.m4a',
+      bpm: 120, beatOffset: 0.26,
       duration: 60,
       category: 'Electronic',
       sourceStart: 5,
@@ -31,6 +33,7 @@
       title: 'Favorite',
       author: 'Alexander Nakarada',
       file: 'favorite.m4a',
+      bpm: 120, beatOffset: 0.129,
       duration: 60,
       category: 'Electronic',
       sourceStart: 31,
@@ -43,6 +46,7 @@
       title: 'Motions',
       author: 'Rafael Krux',
       file: 'motions.m4a',
+      bpm: 120, beatOffset: 0.275,
       duration: 60,
       category: 'Upbeat',
       sourceStart: 9,
@@ -55,6 +59,7 @@
       title: 'Inventing Flight',
       author: 'Bryan Teoh',
       file: 'inventing-flight.m4a',
+      bpm: 72.6, beatOffset: 0.246,
       duration: 60,
       category: 'Upbeat',
       sourceStart: 28,

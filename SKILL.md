@@ -3,9 +3,9 @@ name: html-to-video
 display_name: 视频制作器
 display_name_en: HTML Video Creator
 description: 用 HTML、CSS、SVG 或 Canvas 制作介绍视频、科普动画、动态演示和宣传短片，或将已有网页动画导出为 MP4；需要配乐时从内置 CC0 商务曲库选择并生成 5/10 分钟长音轨。先交付可直接播放的 HTML 供用户查看效果，确认后再逐帧导出视频。
-description_zh: 用代码制作可直接播放、暂停和拖动的 HTML 视频，支持全高清横屏、竖屏、字幕与内置 CC0 商务配乐曲库。先在浏览器看效果、试听音乐，确认满意后再导出 MP4。
+description_zh: 用代码制作全高清横竖屏视频，支持动态图表、时间轴、镜头动效、字幕和按章节配乐。浏览器可逐帧查看、倍速播放、试听旁白与音乐，确认后再导出 MP4。
 description_en: Create playable, seekable HTML videos with full-HD landscape or portrait layouts, captions and a bundled CC0 business music library. Review the HTML and audition the music first, then export MP4.
-version: 2.0.1
+version: 2.1.0
 author: 阿富
 examples_zh:
   - "把这份销售数据做成 45 秒的横屏数据汇报，重点讲清同比变化和三个关键指标，先给我 HTML 预览。"
@@ -59,9 +59,9 @@ disable-model-invocation: true
 - **制作新视频**：按下面的标准工作流，用 `scripts/init.mjs` 生成可独立播放的项目，再按内容创作。
 - **已有 HTML 动画要导出**：读 @references/rendering-contract.md，把动画改为可由绝对秒数定位，并接入统一播放器。改变了画面、节奏或声音时先提供更新后的 HTML 预览；已确认的当前版本可直接导出。不要直接录屏后当作逐帧导出。
 - **使用 DOM/CSS、SVG、Canvas 或混合画面**：都放在同一个 `#stage`，实现同一个 `VIDEO_PROJECT.render(t, context)`；按渲染契约准备资源，不需要先转成 Canvas。
-- **添加旁白、音乐或字幕**：读 @references/audio.md。用 `scripts/mix-audio.mjs` 将素材混成预览与导出共用的 master；字幕优先声明 `VIDEO_PROJECT.captions`，支持 SRT 导入和 SRT/VTT 交付。
-- **配乐 / 长音轨**：读 @references/music.md。按需试选内置曲目。已有可用 FFmpeg 时可用 `music.mjs build` 输出长音轨；预览阶段缺少或无法运行时直接用 `music.mjs preview` 打包浏览器配乐，再随 HTML 交付轮换计划和署名。
-- **组合标题、数字、对比图、流程或图片运镜**：读 @references/components.md。现成组件能表达时优先使用并传入比例 `rect`。用户明确要求使用指定组件或所有画面块统一用 0–1 比例时，逐块落实；自定义图层也遵守用户指定的坐标规则。
+- 旁白、字幕和音画对齐见 @references/audio.md。单条旁白与内置配乐可用 `music.mjs preview --voice` 在浏览器混音并自动压低音乐。已有 FFmpeg 时，多轨混音可用 `scripts/mix-audio.mjs`。字幕优先声明 `VIDEO_PROJECT.captions`。
+- 配乐见 @references/music.md。预览可直接用 `music.mjs preview`，无需 FFmpeg。按简报用 `--chapters` 指定分段选曲，或用 `--mode remix --seed 7` 重组片段。长片支持轮换或循环。用 `ctx.beatAt(t)` 对齐动作，随项目交付计划与署名。需要独立音轨且有 FFmpeg 时可用 `music.mjs build`。
+- 标题、逐字动效、图表、流程、时间轴、运镜、主题和转场见 @references/components.md。能用现成组件时优先使用并传入比例 `rect`。用户指定组件或要求统一用 0–1 比例时，逐块落实，自定义层同样遵守。
 - **估算导出或中断后继续**：读 @references/export.md。用户确认后可用 `--estimate` 预估；同版本续跑加 `--resume`，变化后换新输出目录。
 - **检查失败或导出异常**：读 @references/troubleshooting.md，根据报告修复，不通过降低验收门槛掩盖问题。
 
@@ -77,7 +77,8 @@ disable-model-invocation: true
    node scripts/init.mjs "path/to/my-video" --format landscape --fps 30 --duration 30
    ```
 
-   初始化只接受新目录，产出 `index.html`、`project.js`、`runtime.js`、`player.css`、`captions.js`、`components.js`。浏览器资源使用项目内相对路径；直接双击 `index.html` 就能看到首帧并播放、暂停、拖动、重播。全屏预览复用底部控制条，样式与窗口预览一致，只保留画面和一条浮动控制条，可播放/暂停、查看时间码、拖动进度或退出。竖屏项目在初始化、检查和导出命令中统一使用 `--format portrait`。
+   初始化只接受新目录。双击 `index.html` 即可预览。窗口和全屏共用控制条，支持静音、倍速和拖动。← / → 暂停并移动一帧，帧号从 0 开始。倍速、静音和音量滑块仅用于试听。要保留新音量，按[配乐说明](references/music.md)更新参数再交付。竖屏统一使用 `--format portrait`。
+   资源使用项目内相对路径。脚本动态引用外部素材时，在入口目录写 `preview-assets.json` 列出文件，例如 `["assets/clip.mp4","assets/master.wav"]`，供无浏览器环境核对。
 4. 创作 `project.js`，按需增加本地图片、字体、CSS、脚本。`setup()` 只做初始化和静态预计算；`render(t)` 完整计算指定时刻的状态。时长、fps、章节和实际音轨由 `VIDEO_PROJECT` 声明。按 [商务配乐曲库](references/music.md) 生成与片长匹配的配乐，并把实际曲目顺序、章节与时间范围、淡出参数和署名对应起来。音轨尚未生成或未接入时，文件头和交付说明写“待配乐”或“无声预览”，曲目只标为拟用，勿声明不存在的 `audio.src` 或声称授权记录已随包提供。
 5. **先交付 HTML 和用户指定的正文。** 打开实际页面，确认首帧有内容、能开始播放，立即提供可点击的预览入口或 `index.html` 路径。需要排查预览时可运行 `--quick`。无头浏览器启动或连接失败会降级到静态核对；也可直接运行 `--static`。静态报告只验证结构、脚本语法和已声明资源，实际播放、布局和声音待浏览器实测。遇到环境限制，按[降级检查](references/troubleshooting.md#预览检查降级)交付，不反复安装工具或抽帧调参。
 
@@ -145,7 +146,7 @@ disable-model-invocation: true
 | `video.mp4` | 用户确认后导出的最终视频，正式导出应覆盖全片 |
 | `render.json` | 导出后生成：实际尺寸、fps、帧数、时长、音轨、状态、样本和影片哈希 |
 | `verify-report.json` | 导出后生成：尺寸、帧率、帧数、时长、编码、音轨、全片解码、样本压缩误差 |
-| `check-report.json` | 快速自检或全量检查结果；`--quick` 另留 `first-frame.png` |
+| `check-report.json` | 按 `verification` 区分浏览器实测与静态核对，只交付本次 `artifacts` 列出的截图。浏览器快检通过才生成 `first-frame.png` |
 | `sheet.png` | 仅全量 `check.mjs` 生成的关键帧总览，不是每次预览的必需产物 |
 | `captions.srt` + `captions.vtt` | 声明统一字幕轨时，导出后生成的旁挂字幕；画面也已包含字幕 |
 | `frames/`、`samples/`、可选 `master.wav` | 复查材料；交付后可按需清理 frames，保留 samples 才能重跑样本验收 |
@@ -166,6 +167,6 @@ disable-model-invocation: true
 - `scripts/lib-parallel.mjs`：并行路数、帧分片与多浏览器实例调度。
 - `scripts/captions.mjs`：SRT/JSON 字幕转换为可直接加载的 JS 或 SRT/VTT。
 - `scripts/mix-audio.mjs`：旁白、配乐、音效混音，支持起点、裁剪、循环、淡入淡出和配乐避让。
-- `scripts/music.mjs` 与 `workbench/`：5 首 CC0 商务曲库、试听选曲与长音轨构建；支持交叉淡化、轮换/单曲循环，输出 M4A/WAV、方案与署名。
+- `scripts/music.mjs` 与 `workbench/` 提供 5 首 CC0 音乐、试听、分段重组、章节编排和旁白避让，可生成浏览器配乐或 M4A/WAV 及对应方案、署名。
 - `scripts/verify.mjs`：独立复核导出目录，不重写影片。
 - `scripts/lib-*.mjs`：参数、环境、浏览器、项目加载与验收的共享逻辑。

@@ -12,3 +12,35 @@
 #player:fullscreen #viewport{position:absolute;inset:0;height:auto;min-height:0;background:#000;border-radius:0}
 #player:fullscreen #controls{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));z-index:5;width:min(92%,920px);margin:0;transform:translate(-50%,10px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,transform .22s ease,visibility .22s}
 #player:fullscreen #controls.is-visible{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}
+/* 审片控件在正常和全屏模式共用。同一行容不下时让进度条独占一行。 */
+#status:empty{display:none}
+#controls{color:#182c49;font-size:14px}
+#controls button,#speed,#mixer summary{font:inherit;white-space:nowrap;padding:8px 12px;border-radius:7px;line-height:20px}
+#controls #play{background:#2657db;border-color:#2657db;color:white}
+#speed,#mixer summary{cursor:pointer;background:white;color:inherit;border:1px solid #cdd5e0}
+#speed:focus-visible,#mixer summary:focus-visible{outline:3px solid #2269e8}
+#mute:disabled{color:#8492a8;cursor:default;background:transparent}
+#mute[aria-pressed=true]{background:#e4ebff;color:#1846bf}
+#frame-index{font:12px ui-monospace,Consolas,monospace;color:#52688b;font-variant-numeric:tabular-nums}
+#mixer{position:relative}
+#mixer summary{list-style:none}
+#mixer>div{position:absolute;z-index:2;right:0;bottom:calc(100% + 10px);background:#fff;border:1px solid #d5dde8;padding:16px;box-shadow:0 8px 36px #0c1e4830;border-radius:12px}
+#mixer label:not([hidden]){display:flex;gap:12px;align-items:center;margin-bottom:10px;white-space:nowrap}
+#mixer output{width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+#mixer input{accent-color:#2657db}
+#mixer small{color:#52688b}
+#player:fullscreen #status.error{display:block;position:absolute;top:1em;left:1em;padding:.5em 1em;background:white}
+@media(max-width:920px){
+  #controls{flex-wrap:wrap;gap:6px}
+  .scrubber{order:-1;flex-basis:100%}
+  #time{margin-left:auto}
+  #mixer>div{position:fixed;bottom:14%;left:50%;right:auto;transform:translateX(-50%)}
+  #player:fullscreen #mixer>div{position:absolute;left:auto;right:-5em;bottom:calc(100% + 8px);transform:none}
+}
+@media(max-width:700px){
+  #controls{padding:8px;justify-content:center;position:relative}
+  #mixer{position:static}
+  #time{margin-left:0}
+  #mixer>div,#player:fullscreen #mixer>div{position:absolute;bottom:calc(100% + 8px);left:50%;right:auto;transform:translateX(-50%)}
+  #controls button,#mixer summary,#speed{font-size:12px;padding:6px}
+}

@@ -5,6 +5,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { binaries } from '../scripts/lib-machine.mjs';
+import '../workbench/arrange.js';
+import '../workbench/tracks.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const workbench = path.join(root, 'workbench');
@@ -56,6 +58,38 @@ test('构建：单曲 60 秒输出、方案与署名', () => {
   assert.equal(manifest.mode, 'loop');
   assert.deepEqual(manifest.sequence, ['arpent']);
   assert.match(fs.readFileSync(path.join(output, 'single.credits.txt'), 'utf8'), /FreePD/);
+});
+
+test('重组可复现，跨段无空洞，任意选段在曲库范围内', () => {
+  const generate = (seed, duration = 600) => globalThis.arrangeMusic(globalThis.BGM_TRACKS, { duration, crossfade: 2, mode: 'remix', seed });
+  assert.deepEqual(generate(21), generate(21));
+  assert.notDeepEqual(generate(21), generate(22));
+  for (const duration of [5, 20, 60, 600, 7200]) {
+    const parts = generate(9, duration);
+    assert.equal(parts.at(-1).end, duration);
+    parts.forEach((s, i) => {
+      assert.ok(s.offset >= 0 && s.offset + s.end - s.start <= 60);
+      if (i) {
+        assert.ok(Math.abs(parts[i-1].end - s.start - 2) < 1e-7);
+        assert.notEqual(parts[i-1].id, s.id);
+      }
+    });
+  }
+});
+test('浏览器配乐和独立音轨同名共存，共享章节、增益、偏移和交叠', () => {
+  const plan = path.join(output, 'chapters.json');
+  fs.writeFileSync(plan, JSON.stringify([{ at: 0, id: 'arpent', offset: 4 }, { at: 4, id: 'motions', offset: 22, gainDb: -3 }, { at: 8, id: 'arpent' }]));
+  for (const [action, name] of [['preview', 'bgm.js'], ['build', 'bgm.wav']]) {
+    const run = cli('scripts/music.mjs', action, path.join(output, name), '--chapters', plan, '--duration', '12');
+    assert.equal(run.status, 0, run.stderr);
+  }
+  const read = base => JSON.parse(fs.readFileSync(path.join(output, base + '.bgm.json')));
+  const browser = read('bgm.preview'), master = read('bgm');
+  assert.deepEqual(browser.segments, master.segments);
+  assert.deepEqual(master.segments[1], { start:4, end:10, offset:22, id:'motions', gainDb:-3, beatOffset:.275 });
+  assert.equal(Number(probe(path.join(output,'bgm.wav')).format.duration), 12);
+  const invalid = [{ at: 0, id:'arpent', offset: 59 }];
+  assert.throws(() => globalThis.arrangeMusic(globalThis.BGM_TRACKS, { mode:'chapters', duration:20, crossfade:2, chapters:invalid }));
 });
 
 test('构建：交叉淡化轮换、目标时长与拒绝覆盖', () => {

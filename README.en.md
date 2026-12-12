@@ -9,6 +9,10 @@
 </p>
 
 > **Make videos with HTML: review them in a browser, then confirm before exporting MP4 frame by frame.**
+
+[Play the 20-second DeepSeek whale film online](https://afap.github.io/html-to-video/) · [HTML source](examples/deepseek-whale/) · [Production notes](examples/deepseek-whale/sources.md)
+
+Use the left and right arrow keys to pause and step one frame. Preview at 0.5× to 2×, mute audio, or audition music and narration levels. These controls only affect the preview. The template includes animated charts, timelines, text reveals, camera moves and transitions. The five bundled clips support seeded arrangements and chapter cues. Use `music.mjs preview` with `--voice` for automatic music ducking without FFmpeg.
 > An AI agent skill that combines creative briefing, timeline animation, audiovisual timing, and export verification.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -57,6 +61,7 @@ html-to-video/
 ├── workbench/               # Audition and selection page for the business music library
 ├── references/              # Rendering, audio, and troubleshooting
 ├── examples/
+│   ├── deepseek-whale/                 # 20-second animation and soundtrack generated in the browser
 │   └── deepseek-flash-4.1-1017-abyss/  # Source, soundtrack, MP4, and preview GIF
 ├── tests/                   # Tool checks
 ├── README.md                # Chinese guide
@@ -64,7 +69,7 @@ html-to-video/
 └── LICENSE                  # MIT license
 ```
 
-Keep generated output in `output/` and dependency caches in `.cache/`. These directories and other local examples are excluded from Git. The included `demo.mp4` and `preview.gif` are demonstration assets.
+Keep generated output in `output/` and dependency caches in `.cache/`. To watch the 20-second whale film offline, open `examples/deepseek-whale/index.html` after downloading the repository. The 60-second abyss example includes a separate `demo.mp4` and `preview.gif`.
 
 ## 4. Quick start
 

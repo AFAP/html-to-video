@@ -82,8 +82,12 @@ export async function playbackCheck({ page, meta }) {
       return condition();
     }
     const v = window.video;
+    function checkAudio() {
+      if (v.meta.audio && v.state.audioError) throw Error('音频未能播放：' + v.state.audioError);
+    }
     document.getElementById('play').click();
     const moving = await waitFor(() => v.state.time > 0.1 && v.state.playing);
+    checkAudio();
     document.getElementById('play').click(); await wait(80);
     const pausedAt = v.state.time; await wait(180);
     const paused = !v.state.playing && v.state.time === pausedAt;
@@ -93,6 +97,7 @@ export async function playbackCheck({ page, meta }) {
     await v.seek(v.meta.duration); document.getElementById('play').click();
     const replay = await waitFor(() => v.state.playing && v.state.time < 1);
     v.pause();
+    checkAudio();
     return { moving, paused, scrub, replay };
   });
   if (page.errors.length) throw Error(page.errors.join('\n'));

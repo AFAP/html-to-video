@@ -67,7 +67,16 @@ export function staticCheck(entry) {
     const resourceLink = /^link$/i.test(tag) && /(?:^|\s)(?:stylesheet|icon|preload|manifest)(?=\s|$)/i.test(attrs.get('rel') || '');
     if ((resourceLink || /^(?:image|use)$/i.test(tag)) && attrs.has('href')) asset(attrs.get('href'), entry);
   }
-  for (const id of ['stage', 'play', 'progress']) if (!ids.has(id)) issues.push(`HTML 缺少 #${id}`);
+  const scriptNames = [...scripts].map(label);
+  const standard = markup.includes('data-video-template') || scriptNames.includes('runtime.js') && fs.existsSync(path.join(root, 'project.js'));
+  const required = ['stage', 'play', 'progress'];
+  if (standard) {
+    required.push('viewport', 'controls', 'project-title', 'time', 'status', 'mute', 'restart', 'fullscreen', 'chapters', 'player');
+    if (!scriptNames.includes('project.js')) issues.push('模板未加载 project.js');
+    if (!scriptNames.includes('runtime.js')) issues.push('模板未加载 runtime.js');
+    else if (scriptNames.indexOf('project.js') > scriptNames.indexOf('runtime.js')) issues.push('project.js 必须先于 runtime.js 加载');
+  }
+  for (const id of required) if (!ids.has(id)) issues.push(`HTML 缺少 #${id}`);
   if (!scripts.size && !inlineScripts) issues.push('HTML 缺少可检查的播放器脚本');
 
   const manifest = path.join(root, 'preview-assets.json');
@@ -82,6 +91,7 @@ export function staticCheck(entry) {
   return {
     resources: [...resources].map(label).sort(), scripts: scripts.size + inlineScripts,
     dynamicAssetsListed: fs.existsSync(manifest), issues,
-    manual: ['在普通浏览器打开 index.html，确认首帧、播放、暂停、拖动和重播', '有声音时试听音轨和结尾', '目检布局、字体和动态加载的资源']
+    manual: ['在普通浏览器打开 index.html，确认首帧、播放、暂停、拖动和重播', '有声音时试听音轨和结尾', '目检布局、字体和动态加载的资源',
+      ...(!fs.existsSync(manifest) ? ['未提供 preview-assets.json，项目脚本动态引入的资源未核验'] : [])]
   };
 }

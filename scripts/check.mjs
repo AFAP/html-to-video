@@ -11,7 +11,7 @@ await main(async () => {
   const file = htmlFile(o._[0]), mode = format(o.format);
   const out = path.resolve(o.out || path.join('output', 'preview-' + mode));
   fs.mkdirSync(out, { recursive: true });
-  const report = { ok: false, file, format: mode, quick: !!o.quick, verification: 'browser', checkedAt: new Date().toISOString() };
+  const report = { ok: false, file, format: mode, quick: !!o.quick, verification: 'browser', artifacts: [], checkedAt: new Date().toISOString() };
   let browser;
   function checkWithoutBrowser() {
     report.verification = 'static-only';
@@ -29,6 +29,7 @@ await main(async () => {
       const firstFrame = await p.page.screenshot(p.rect);
       report.playback = await playbackCheck(p);
       fs.writeFileSync(path.join(out, 'first-frame.png'), firstFrame);
+      report.artifacts.push('first-frame.png');
       report.ok = true;
       console.log('快速检查通过：file:// 资源、播放/暂停/拖动/重播。未跑全量确定性；直接打开 ' + file + ' 看实际效果。');
       return;
@@ -42,6 +43,7 @@ await main(async () => {
       const i = p.meta.chapters.indexOf(c), end = p.meta.chapters[i + 1]?.at ?? p.meta.duration;
       const n = Math.floor((c.at + end) / 2 * p.meta.fps), name = `frame-${String(n).padStart(6, '0')}.png`;
       fs.writeFileSync(path.join(out, name), await frame(p, n));
+      report.artifacts.push(name);
       pics.push({ name, title: c.title, time: n / p.meta.fps });
     }
     const escape = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,6 +55,7 @@ await main(async () => {
     await sheet.goto(pathToFileURL(path.join(out, 'sheet.html')).href);
     await sheet.eval(async () => { await document.fonts.ready; await Promise.all(Array.from(document.images).map(i => i.decode())); });
     fs.writeFileSync(path.join(out, 'sheet.png'), await sheet.screenshot());
+    report.artifacts.push('sheet.html', 'sheet.png');
     report.ok = true;
     console.log('通过：file:// 资源、乱序定位、播放/暂停/拖动/重播。请目检 ' + path.join(out, 'sheet.png'));
   } catch (error) {

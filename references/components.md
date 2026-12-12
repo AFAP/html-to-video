@@ -30,6 +30,7 @@ window.VIDEO_PROJECT = {
 | `fontSize`, `color` | 字号（原始像素）与文字颜色 |
 | `animation` | `slide`（默认）、`fade`、`zoom` 或 `none` |
 | `enter`, `exit` | 动画时长；设 0 可立即出现或消失 |
+| `camera`, `depth` | 按绝对时间运镜，景深系数控制每层位移、缩放与旋转幅度 |
 
 组件接口：
 
@@ -41,6 +42,27 @@ window.VIDEO_PROJECT = {
 | `scene.flow()` | `steps: ['步骤一', '步骤二']`, `direction: 'horizontal'/'vertical'`；默认竖屏纵向 |
 | `scene.image()` | 本地 `src`, `zoomFrom`, `zoomTo`；必须指定有限 `end`，默认居中裁切 |
 | `scene.lowerThird()` | `text`, `subtitle`, `background`, `accent`；用 rect 放到合适位置 |
+| `scene.typewriter()` | `text` 逐字显现，`highlight` 高亮第一个匹配短语，`animateDuration` 控制书写秒数 |
+| `scene.chart()` | `kind` 为 `bar`、`line`、`pie`，共用 `items: [{label,value,color?}]`、`suffix`、`animateDuration`。数值非负，饼图总和大于零 |
+| `scene.timeline()` | `items: [{ at, label, text? }]` 按绝对秒递增，`direction` 同 flow |
+| `scene.transition()` | 在图层最后添加，全幅覆盖。可用 `kind: 'wipe'`、`'iris'` 或 `'fade'`，`fill` 指定遮罩颜色。区间中点完全覆盖，适合作为换镜时刻 |
+
+## 统一风格与运镜
+
+在 `VIDEO_PROJECT` 指定 `theme`，再用 `VideoComponents.create(ctx.stage, ctx)` 创建图层。预设有 `classic`、`ocean`、`cinema`、`paper`，也可传自定义对象，支持 `background`、`color`、`accent`、`panel`、`fontFamily`、`enter`。各层可单独覆盖。
+
+```js
+const camera = { start: 0, end: 4, from: { zoom: 1.04 }, to: { zoom: 1.17, x: -0.04 } };
+scene.image({ src: 'assets/coast.jpg', start: 0, end: 4, camera, depth: 0.6,
+  zoomTo: 1, rect: { x: 0, y: 0, width: 1, height: 1 } });
+scene.typewriter({ start: 0.3, end: 4, text: '一起探索深海', highlight: '深海',
+  camera, depth: 1, rect: { x: .08, y: .35, width: .84, height: .2 } });
+scene.transition({ start: 3.7, end: 4.3, kind: 'iris', fill: '#051631' });
+```
+
+`x/y` 为相对画幅的平移量，`zoom` 为缩放倍数，`rotate` 单位为度，`blur` 为模糊像素。前后景用不同 `depth` 形成视差。自绘时用 `VideoComponents.cameraAt(t, camera, depth)` 得到同样的插值。在起止画面确认边缘没有意外露底。
+
+在 `render(t, ctx)` 中按 `ctx.beatAt(t)` 读取当前拍，返回 `index`、`bpm`、`time`（本拍起点）、`phase`（0–1）和 `pulse`（从 1 衰减至 0）。没有参考节拍时返回 `null`。可从 `VIDEO_PROJECT.beatGrid = { bpm: 120, beatOffset: 0 }` 或[浏览器配乐方案](music.md#按章选曲与踩点)获取参考拍点。
 
 在项目 `async setup(ctx)` 末尾执行 `await scene.ready()`，等待图片解码和组件字体就绪。所有画面更新都在 `render(t)` 内调用 `scene.render(t)`，不要给组件再加 CSS 自动动画。组件返回 DOM 节点，可继续定制外观；更改影响动画的样式时仍须保持绝对时间驱动。
 

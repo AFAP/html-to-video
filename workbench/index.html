@@ -76,6 +76,7 @@
       <select id="mode">
         <option value="rotate">轮换 5 首（推荐长片）</option>
         <option value="loop">单曲循环（更统一）</option>
+        <option value="remix">分段重组（可更换组合）</option>
       </select>
     </div>
     <div class="field">
@@ -85,6 +86,24 @@
     <div class="field">
       <label for="output">输出路径（.m4a / .wav / .js）</label>
       <input id="output" type="text" value="output/my-video/assets/bgm.m4a" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="seed">组合编号</label>
+      <input id="seed" type="number" min="0" max="4294967295" value="1">
+      <div class="presets"><button id="shuffle">换一个组合</button></div>
+    </div>
+    <div class="field">
+      <label for="fade">首尾淡化（秒）</label>
+      <input id="fade" type="number" min="0" max="10" step="0.5" value="1.5">
+    </div>
+    <div class="field">
+      <label for="gain">配乐音量（%）</label>
+      <input id="gain" type="number" min="0" max="200" step="5" value="100">
+    </div>
+    <div class="field">
+      <label for="arrangement">试听各段起点</label>
+      <select id="arrangement"></select>
+      <div class="presets"><button id="audition">试听选段</button></div>
     </div>
   </section>
 
@@ -102,6 +121,7 @@
   </footer>
 </main>
 <script src="tracks.js"></script>
+<script src="arrange.js"></script>
 <script>
   const tracks = window.BGM_TRACKS || [];
   const $ = id => document.getElementById(id);
@@ -145,22 +165,60 @@
     const duration = Math.max(5, Math.min(7200, Number($('duration').value) || 300));
     const mode = $('mode').value;
     const crossfade = Math.max(0.5, Math.min(10, Number($('crossfade').value) || 2));
+    const seed = Math.min(4294967295, Math.max(0, Math.floor(Number($('seed').value))));
+    const fade = Math.min(10, Math.max(0, Number($('fade').value)));
+    const gain = Math.min(2, Math.max(0, Number($('gain').value) / 100));
     const output = $('output').value.trim() || 'output/my-video/assets/bgm.m4a';
     if (!ids.length) return { text: '至少选择一首曲目', ids, duration, mode };
     const outputArg = /\s/.test(output) ? '"' + output.replaceAll('"', '\\"') + '"' : output;
     const action = /\.js$/i.test(output) ? 'preview' : 'build';
     const args = [`node scripts/music.mjs ${action} ${outputArg}`, '--duration ' + duration];
     if (ids.length && ids.length < tracks.length) args.push('--tracks ' + ids.join(','));
-    args.push('--mode ' + mode, '--crossfade ' + crossfade);
-    return { text: args.join(' '), ids, duration, mode };
+    args.push('--mode ' + mode, '--crossfade ' + crossfade, '--fade ' + fade, '--music-gain ' + gain);
+    if (mode === 'remix') args.push('--seed ' + seed);
+    const segments = arrangeMusic(tracks.filter(t => ids.includes(t.id)), { duration, mode, crossfade, seed });
+    return { text: args.join(' '), ids, duration, mode, segments, gain };
   }
 
   function updateCommand() {
+    stopAudition();
     const c = command();
     $('command').textContent = c.text;
-    $('selection-note').textContent = c.ids.length ? `已选 ${c.ids.length} 首 · ${c.duration} 秒 · ${c.mode === 'loop' ? '单曲循环' : '轮换'}` : '至少选 1 首';
+    $('selection-note').textContent = c.ids.length ? `已选 ${c.ids.length} 首 · ${c.duration} 秒 · ${c.segments.length} 段` : '至少选 1 首';
+    $('seed').disabled = c.mode !== 'remix';
+    $('arrangement').replaceChildren(...(c.segments || []).map((s, i) =>
+      new Option(`${s.start}s · ${s.id} +${s.offset ?? 0}s`, i)));
+    $('audition').disabled = !c.ids.length;
     $('copy').disabled = !c.ids.length;
   }
+  let excerpt;
+  function stopAudition() {
+    excerpt?.pause();
+    excerpt = null;
+    $('audition').textContent = '试听选段';
+  }
+  $('audition').addEventListener('click', async () => {
+    if (excerpt) return stopAudition();
+    document.querySelectorAll('audio').forEach(a => a.pause());
+    const c = command(), s = c.segments[Number($('arrangement').value)];
+    const track = tracks.find(t => t.id === s.id);
+    const audio = excerpt = new Audio(track.file);
+    audio.volume = Math.min(1, c.gain * 10 ** (track.gainDb / 20));
+    audio.currentTime = s.offset ?? 0;
+    audio.ontimeupdate = () => {
+      if (excerpt === audio && audio.currentTime >= (s.offset ?? 0) + s.end - s.start) stopAudition();
+    };
+    audio.onended = () => { if (excerpt === audio) stopAudition(); };
+    $('audition').textContent = '停止试听';
+    try { await audio.play(); } catch { if (excerpt === audio) { stopAudition(); $('audition').textContent = '试听失败'; } }
+  });
+  $('arrangement').addEventListener('change', stopAudition);
+  $('shuffle').addEventListener('click', () => {
+    $('mode').value = 'remix';
+    $('seed').value = (Number($('seed').value) + 1) >>> 0;
+    updateCommand();
+  });
+  for (const id of ['seed', 'fade', 'gain']) $(id).addEventListener('input', updateCommand);
 
   for (const track of tracks) grid.append(card(track));
   $('duration').addEventListener('input', updateCommand);

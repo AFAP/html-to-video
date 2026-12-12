@@ -7,6 +7,8 @@ import { spawnSync } from 'node:child_process';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import '../templates/captions.js';
+import '../templates/components.js';
+import { staticCheck } from '../scripts/lib-static-check.mjs';
 import { sampleFrames } from '../scripts/lib-project.mjs';
 import { hash, inside } from '../scripts/lib-cli.mjs';
 import { planMix } from '../scripts/lib-audio.mjs';
@@ -14,6 +16,33 @@ import { projectSnapshot, fingerprint, assertResume, validFrame, estimateFrames,
 const C = globalThis.VideoCaptions, root = fileURLToPath(new URL('../', import.meta.url));
 function temp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'h2v-feature-')); }
 function clean(dir) { assert.ok(inside(os.tmpdir(), dir) && path.basename(dir).startsWith('h2v-feature-')); fs.rmSync(dir, { recursive: true, force: true }); }
+test('运镜按绝对时间采样，拍点跟随片段偏移并区分未知节拍', () => {
+  const { cameraAt, beatAt } = globalThis.VideoComponents;
+  const camera = { start: 1, end: 3, to: { zoom: 2, x: .4, blur: 6 } };
+  assert.deepEqual(cameraAt(2, camera, .5), { x: .1, y: 0, zoom: 1.25, rotate: 0, blur: 3 });
+  const score = { segments: [{ start: 0, end: 5 }, { start: 4, end: 8, bpm: 120, offset: 2, beatOffset: .2 }] };
+  assert.equal(beatAt(3, score), null);
+  assert.equal(beatAt(4.2, score).pulse, 1);
+  assert.ok(Math.abs(beatAt(4.45, score).phase - .5) < 1e-7);
+  assert.equal(beatAt(8, score), null);
+});
+test('标准模板静态检查识别丢失的入口、脚本顺序和必需控件', () => {
+  const dir = temp();
+  try {
+    const target = path.join(dir, 'demo'), entry = path.join(target, 'index.html');
+    fs.cpSync(path.join(root, 'templates'), target, { recursive: true });
+    const original = fs.readFileSync(entry, 'utf8');
+    assert.deepEqual(staticCheck(entry).issues, []);
+    for (const script of ['project.js', 'runtime.js']) {
+      fs.writeFileSync(entry, original.replace('<script src="' + script + '"></script>', ''));
+      assert.ok(staticCheck(entry).issues.some(x => x.includes(script)));
+    }
+    fs.writeFileSync(entry, original.replace('project.js', 'swap').replace('runtime.js', 'project.js').replace('swap', 'runtime.js'));
+    assert.match(staticCheck(entry).issues.join(), /先于/);
+    fs.writeFileSync(entry, original.replace('id="restart"', 'id="backup"'));
+    assert.match(staticCheck(entry).issues.join(), /restart/);
+  } finally { clean(dir); }
+});
 test('字幕 SRT/JSON 往返、多行、重叠及结束边界一致', () => {
   const source = '\uFEFF1\r\n00:00:00,250 --> 00:00:01,000\r\n你好\r\n第二行\r\n\r\n2\r\n00:00:01,000 --> 00:00:02,125\r\nWorld\r\n';
   const cues = C.parseSrt(source);

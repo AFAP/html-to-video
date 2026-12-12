@@ -5,9 +5,11 @@ output/
 **/.work-*/
 *.tmp
 
-# Publish only the abyss example; keep other examples on this machine.
+# Public examples. Keep other local projects out of the repository.
 /examples/*
 !/examples/deepseek-flash-4.1-1017-abyss/
+!/examples/deepseek-whale/
+/examples/deepseek-whale/**/*.mp4
 
 # Credentials and environment
 .env

@@ -34,7 +34,8 @@
   if (chapters.some((c, i) => !Number.isFinite(c.at) || c.at < 0 || c.at >= duration || (i && c.at <= chapters[i - 1].at))) {
     fail(Error('章节 at 必须按递增秒数排列，且位于片长内')); return;
   }
-  const ctx = { width, height, format, fps, duration, stage };
+  const ctx = { width, height, format, fps, duration, stage, theme: P.theme,
+    beatAt: t => window.VideoComponents?.beatAt?.(t, P.beatGrid || P.audio?.plan) ?? null };
   const meta = { version: 1, title: P.title || 'HTML 视频', width, height, format, fps, frames, duration, chapters, audio: P.audio ? (P.audio.src ? { type: 'file', src: P.audio.src } : { type: 'generated' }) : null };
   const exporting = q.get('export') === '1';
   if (exporting) document.body.classList.add('export');
@@ -46,6 +47,10 @@
   const progressPosition = document.getElementById('progress-position');
   const time = document.getElementById('time');
   const controls = document.getElementById('controls');
+  const speed = document.getElementById('speed'), mute = document.getElementById('mute');
+  const frameIndex = document.getElementById('frame-index'), mixer = document.getElementById('mixer');
+  const frameOf = seconds => Math.min(frames - 1, Math.floor(seconds * fps + 1e-7));
+  let rate = 1, requestedFrame = null, audioError = null;
   let t = 0, playing = false, starting = false, playToken = 0, raf = 0, base = 0, audio = null, audioPromise = null, captions = null;
   let renderToken = 0, pendingRenders = 0, renderTail = Promise.resolve();
   let controlsTimer = 0, controlsHover = false;
@@ -58,7 +63,7 @@
   }
   function settleControls() {
     clearTimeout(controlsTimer);
-    if (playing && !controlsHover) controlsTimer = setTimeout(hideControls, 2400);
+    if (playing && !controlsHover && !mixer?.open) controlsTimer = setTimeout(hideControls, 2400);
   }
   function showControls() {
     if (!fullscreen()) return;
@@ -69,6 +74,7 @@
     progress.value = t / duration;
     if (progressPosition) progressPosition.value = progress.value;
     time.textContent = `${clock(t)} / ${clock(duration)}`;
+    if (frameIndex) frameIndex.textContent = '#' + String(frameOf(t)).padStart(String(frames - 1).length, '0');
   }
   function fit() {
     if (exporting) return;
@@ -115,13 +121,34 @@
   async function prepareAudio() {
     if (!P.audio) return null;
     audioPromise ||= (async () => {
-      audio = new Audio();
-      audio.preload = 'auto';
-      audio.src = P.audio.src || URL.createObjectURL(new Blob([await audioBytes()], { type: 'audio/wav' }));
-      audio.muted = document.getElementById('mute').getAttribute('aria-pressed') === 'true';
-      return audio;
+      const player = new Audio();
+      audio = player;
+      player.preload = 'auto';
+      const bytes = P.audio.src ? null : await audioBytes();
+      if (player !== audio) return null;
+      player.src = P.audio.src || URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+      player.muted = mute.getAttribute('aria-pressed') === 'true';
+      player.playbackRate = rate;
+      player.addEventListener('error', () => {
+        if (player === audio) reportAudioError(player.error?.message || '无法解码音轨');
+      });
+      return player;
     })();
     return audioPromise;
+  }
+  function reportAudioError(message) {
+    audioError = message;
+    status.textContent = '音频未能播放，画面继续播放：' + message;
+    status.className = 'error';
+  }
+  function setRate(next) {
+    if (![0.5, 0.75, 1, 1.25, 1.5, 2].includes(next)) throw Error('不支持的播放速度');
+    const now = performance.now();
+    // 以切换时的播放位置为锚点，保留已经经过的时间。
+    if (playing) base = now - (now - base) * rate / next;
+    rate = next;
+    if (speed) speed.value = String(rate);
+    if (audio) audio.playbackRate = rate;
   }
   function pause() {
     if (playing) ++renderToken;
@@ -129,17 +156,30 @@
     if (fullscreen()) showControls();
   }
   async function seek(value) {
+    if (!Number.isFinite(value)) throw Error('seek(t) 需要有限数字秒');
     pause();
-    await render(value, () => {
-      if (audio && Number.isFinite(audio.duration)) audio.currentTime = Math.min(t, audio.duration);
-    });
+    const request = { frame: frameOf(clamp(value)) };
+    requestedFrame = request;
+    try {
+      await render(value, () => {
+        if (audio && Number.isFinite(audio.duration)) audio.currentTime = Math.min(t, audio.duration);
+      });
+    } finally {
+      if (requestedFrame === request) requestedFrame = null;
+    }
+  }
+  function stepFrame(delta) {
+    if (!Number.isInteger(delta)) throw Error('步进需要整数帧数');
+    // 连按期间前一帧可能尚未解码，按待提交的帧号累计。片尾显示的是第 N-1 帧。
+    const frame = Math.max(0, Math.min(frames - 1, (requestedFrame?.frame ?? frameOf(t)) + delta));
+    return seek(frame / fps);
   }
   async function tick(now) {
     if (!playing) return;
     const token = playToken;
     try {
       // 音频可能被浏览器策略挂起；画面始终由挂钟推进。
-      await render((now - base) / 1000);
+      await render(Math.max(t, (now - base) * rate / 1000));
       if (token !== playToken) return;
       if (t >= duration) pause();
       else raf = requestAnimationFrame(tick);
@@ -170,16 +210,17 @@
         await a.play();
       }
     } catch (e) {
-      if (token === playToken) status.textContent = '音频未能播放，画面继续播放：' + e.message;
+      if (token === playToken) reportAudioError(e.message);
     }
     if (token !== playToken) return;
-    base = performance.now() - t * 1000;
+    requestedFrame = null;
+    base = performance.now() - t * 1000 / rate;
     starting = false; playing = true; playButton.textContent = '暂停'; raf = requestAnimationFrame(tick);
     if (fullscreen()) settleControls();
   }
   const api = {
-    meta, render: value => render(value), seek, play, pause,
-    get state() { return { time: t, playing, starting, busy: pendingRenders > 0, muted: audio?.muted || false }; },
+    meta, render: value => render(value), seek, play, pause, stepFrame, setRate,
+    get state() { return { time: t, frame: frameOf(t), rate, playing, starting, busy: pendingRenders > 0, muted: mute.getAttribute('aria-pressed') === 'true', audioError }; },
     async audioLength() { return (await audioBytes()).length; },
     async audioChunk(offset, size = 65536) {
       const source = await audioBytes();
@@ -205,7 +246,7 @@
     await document.fonts.ready;
     await Promise.all(Array.from(stage.querySelectorAll('img')).map(img => img.decode()));
     await drawFrame(0); fit();
-    status.textContent = `${width} × ${height} · ${fps} fps · ${duration.toFixed(2)} 秒${P.audio ? ' · 含音轨' : ' · 无音轨'}`;
+    status.textContent = '';
     return meta;
   })();
   api.ready.catch(fail);
@@ -226,13 +267,37 @@
   controls.addEventListener('pointerenter', () => { controlsHover = true; showControls(); });
   controls.addEventListener('pointerleave', () => { controlsHover = false; settleControls(); });
   document.addEventListener('pointermove', () => { if (fullscreen()) showControls(); }, { passive: true });
-  document.getElementById('mute').addEventListener('click', () => {
-    const button = document.getElementById('mute');
-    const muted = button.getAttribute('aria-pressed') !== 'true';
-    button.setAttribute('aria-pressed', String(muted)); button.textContent = muted ? '取消静音' : '静音';
+  speed?.addEventListener('change', () => { setRate(Number(speed.value)); speed.blur(); });
+  playButton.title = '空格 · 播放或暂停';
+  time.title = progress.title = '← 上一帧 · → 下一帧';
+  mute.addEventListener('click', () => {
+    const muted = mute.getAttribute('aria-pressed') !== 'true';
+    mute.setAttribute('aria-pressed', String(muted)); mute.textContent = muted ? '取消静音' : '静音';
     if (audio) audio.muted = muted;
   });
-  if (!P.audio) document.getElementById('mute').hidden = true;
+  if (!P.audio) { mute.disabled = true; mute.title = '当前项目没有音轨'; }
+  if (mixer && P.audio?.mix && !exporting) {
+    mixer.hidden = false;
+    mixer.addEventListener('toggle', settleControls);
+    document.addEventListener('pointerdown', e => { if (!mixer.contains(e.target)) mixer.open = false; });
+    for (const key of ['music', 'voice']) {
+      const slider = document.getElementById(key + '-gain');
+      if (P.audio.mix[key] == null) { slider.parentElement.hidden = true; continue; }
+      slider.value = P.audio.mix[key];
+      const show = () => { slider.nextElementSibling.textContent = Math.round(slider.value * 100) + '%'; };
+      show();
+      slider.addEventListener('input', show);
+      slider.addEventListener('change', () => {
+        const resume = playing || starting;
+        pause();
+        P.audio.mix[key] = Number(slider.value);
+        if (audio?.src.startsWith('blob:')) URL.revokeObjectURL(audio.src);
+        audio = audioPromise = audioBytesPromise = null;
+        if (audioError) { audioError = null; status.textContent = ''; status.className = ''; }
+        if (resume) play().catch(fail);
+      });
+    }
+  }
   const fullscreenButton = document.getElementById('fullscreen');
   function syncFullscreenButton() { fullscreenButton.textContent = fullscreen() ? '退出全屏' : '全屏'; }
   fullscreenButton.addEventListener('click', async () => {
@@ -254,9 +319,16 @@
     b.addEventListener('click', () => seek(c.at).catch(fail)); document.getElementById('chapters').append(b);
   });
   document.addEventListener('keydown', e => {
-    if (['INPUT', 'TEXTAREA', 'BUTTON', 'A'].includes(e.target.tagName)) return;
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.target.isContentEditable) return;
+    if (e.target !== progress && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    const arrow = e.key || e.code;
+    if (arrow === 'ArrowRight' || arrow === 'ArrowLeft') {
+      e.preventDefault();
+      stepFrame(arrow === 'ArrowRight' ? 1 : -1).catch(fail);
+      return;
+    }
+    if (['BUTTON', 'A', 'SUMMARY'].includes(e.target.tagName)) return;
     if (e.code === 'Space') { e.preventDefault(); togglePlayback(); }
-    if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); seek(t + (e.code === 'ArrowRight' ? 1 : -1)).catch(fail); }
   });
   window.addEventListener('resize', fit);
 })();

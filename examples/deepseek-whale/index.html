@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DeepSeek · 深度求索</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="player.css">
+  <style>
+    html,body{background:#060c15;color:#edf5ff;color-scheme:dark}
+    .toolbar{font-size:14px;letter-spacing:.06em}
+    .toolbar a,.hint{color:#87a7c4}
+    #viewport{background:#02060e}
+    #controls,#mixer>div{background:#0e1929;border-color:#233044;color:#edf5ff}
+    #controls button,#controls summary,#speed,#chapters button{border-color:#25364e;background:#152338;color:#d2ebff}
+    #controls #play,#controls button:hover,#chapters button:hover{background:#246deb;color:white;border-color:#347aff}
+    #frame-index,#mixer small{color:#9fbad6}
+    #status.error{background:#fff;padding:8px}
+  </style>
+</head>
+<body>
+  <main id="player" data-video-template="1">
+    <header class="toolbar"><strong id="project-title">HTML 视频</strong><nav><a href="?format=landscape">横屏</a><a href="?format=portrait">竖屏</a></nav></header>
+    <div id="viewport"><div id="stage" aria-label="视频画面"></div></div>
+    <section id="controls" aria-label="播放控制">
+      <button id="play" type="button">播放</button><button id="restart" type="button">重播</button>
+      <div class="scrubber">
+        <input id="progress" type="range" min="0" max="1" step="0.001" value="0" aria-label="播放进度">
+        <input id="progress-position" type="range" min="0" max="1" step="0.001" value="0" aria-hidden="true" tabindex="-1" inert>
+      </div>
+      <output id="time">00:00 / 00:00</output>
+      <span id="frame-index" title="当前帧（从 0 开始） · ← 上一帧 / → 下一帧"></span>
+      <select id="speed" aria-label="播放速度" title="播放速度">
+        <option value="0.5">0.5×</option><option value="0.75">0.75×</option>
+        <option value="1" selected>1×</option><option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option><option value="2">2×</option>
+      </select>
+      <details id="mixer" hidden>
+        <summary>音量</summary>
+        <div>
+          <label>配乐<input id="music-gain" type="range" min="0" max="2" step="0.01"><output></output></label>
+          <label>旁白<input id="voice-gain" type="range" min="0" max="2" step="0.01"><output></output></label>
+          <small>仅供试听，松开滑块生效</small>
+        </div>
+      </details>
+      <button id="mute" type="button" aria-pressed="false">静音</button>
+      <button id="fullscreen" type="button">全屏</button>
+    </section>
+    <div id="chapters" aria-label="章节"></div>
+    <p id="status" role="status">正在准备画面…</p>
+  </main>
+  <script src="captions.js"></script>
+  <script src="components.js"></script>
+  <script src="whale.js"></script>
+  <script src="tide.js"></script>
+  <script src="project.js"></script>
+  <script src="runtime.js"></script>
+</body>
+</html>

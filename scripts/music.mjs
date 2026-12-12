@@ -3,9 +3,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { args, allowArgs, main } from './lib-cli.mjs';
+import { args, allowArgs, hash, main, readJson } from './lib-cli.mjs';
 import { binaries, run } from './lib-machine.mjs';
 import '../workbench/tracks.js';
+import '../workbench/arrange.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const trackDir = path.join(root, 'workbench');
@@ -24,9 +25,13 @@ function usage() {
   preview               写出双击可用的预览配乐脚本、计划和署名，无需 FFmpeg/ffprobe
   --duration            目标时长（秒），5–7200；5/10 分钟分别填 300/600
   --tracks              逗号分隔的曲目 id；默认全部
-  --mode                rotate 轮换（默认）/ loop 单曲循环
-  --crossfade           相邻片段的交叉淡化秒数，默认 2；60 秒以内的短片不使用
+  --mode                rotate 轮换 / loop 单曲循环 / remix 分段重组
+  --seed                remix 的可复现组合编号，默认 1
+  --chapters            章节 JSON 数组，每项含 at、id，可选 offset、gainDb、bpm、beatOffset
+  --crossfade           相邻片段的交叉淡化秒数，默认 2
   --fade                开头/结尾淡入淡出秒数，默认 1.5
+  --music-gain          配乐音量 0–2，默认 1
+  --voice               preview 嵌入本地旁白，可配 --voice-start 秒、--voice-gain 音量和 --duck 避让后比例
   --bitrate             M4A 码率，默认 128k；WAV 忽略
 
 曲目：${tracks.map(t => t.id + '（' + t.title + '）').join('、')}`);
@@ -44,11 +49,6 @@ function selectedTracks(value) {
   const unique = [...new Set(ids)];
   for (const id of unique) if (!byId.has(id)) throw Error(`未知曲目：${id}；可用：${tracks.map(t => t.id).join(', ')}`);
   return unique.map(id => byId.get(id));
-}
-
-function sequenceFor(selected, duration, mode, crossfade, segmentLength) {
-  const count = duration <= segmentLength ? 1 : Math.ceil((duration - crossfade) / (segmentLength - crossfade));
-  return Array.from({ length: count }, (_, i) => mode === 'loop' ? selected[0] : selected[i % selected.length]);
 }
 
 function credits(sequence, duration, mode, preview) {
@@ -100,7 +100,8 @@ await main(async () => {
   }
 
   const preview = action === 'preview';
-  const flags = ['tracks', 'duration', 'mode', 'crossfade', 'fade'];
+  const flags = ['tracks', 'duration', 'mode', 'crossfade', 'fade', 'chapters', 'seed', 'music-gain'];
+  if (preview) flags.push('voice', 'voice-start', 'voice-gain', 'duck');
   if (!preview) flags.push('bitrate');
   allowArgs(o, flags);
   if (o._.length !== 2) throw Error(`${action} 需要且只接受一个输出文件`);
@@ -112,14 +113,29 @@ await main(async () => {
   const fade = seconds(o.fade, 1.5, 0, 10, '--fade');
   const bitrate = Math.round(seconds(o.bitrate, 128, 64, 320, '--bitrate'));
   const selected = selectedTracks(o.tracks);
-  const mode = o.mode || (selected.length > 1 ? 'rotate' : 'loop');
-  if (!['rotate', 'loop'].includes(mode)) throw Error('--mode 使用 rotate 或 loop');
+  if (o.chapters && (o.mode || o.tracks)) throw Error('--chapters 已指定曲目和顺序，不能与 --mode 或 --tracks 混用');
+  const mode = o.chapters ? 'chapters' : o.mode || (selected.length > 1 ? 'rotate' : 'loop');
+  if (o.seed !== undefined && mode !== 'remix') throw Error('--seed 仅用于 --mode remix');
+  const seed = mode === 'remix' ? Number(o.seed ?? 1) : undefined;
+  const musicGain = seconds(o['music-gain'], 1, 0, 2, '--music-gain');
+  let narration, voiceSource;
+  if (o.voice) {
+    const file = path.resolve(o.voice);
+    if (!/\.(wav|mp3|m4a|aac|ogg|opus|webm|flac)$/i.test(file) || !fs.statSync(file).isFile()) throw Error('--voice 需要本地音频文件');
+    const bytes = fs.readFileSync(file);
+    if (!bytes.length) throw Error('旁白文件为空');
+    narration = { file: path.basename(file), sha256: hash(bytes),
+      start: seconds(o['voice-start'], 0, 0, duration - 0.001, '--voice-start'),
+      gain: seconds(o['voice-gain'], 1, 0, 2, '--voice-gain'),
+      duck: seconds(o.duck, 0.25, 0, 1, '--duck') };
+    voiceSource = bytes.toString('base64');
+  } else if (o['voice-start'] || o['voice-gain'] || o.duck) throw Error('旁白参数需要 --voice');
   const segmentLength = Math.min(...selected.map(track => track.duration));
-  if (crossfade >= segmentLength) throw Error('--crossfade 必须小于片段时长');
-  const sequence = sequenceFor(selected, duration, mode, crossfade, segmentLength);
-  const fadeLength = Math.min(Math.max(fade, 0.01), duration / 4);
+  const segments = globalThis.arrangeMusic(selected, { duration, mode, crossfade, seed, chapters: o.chapters && readJson(o.chapters) });
+  const sequence = segments.map(s => byId.get(s.id));
+  const fadeLength = Math.min(fade, duration / 4);
 
-  const base = output.slice(0, -extension.length);
+  const base = output.slice(0, -extension.length) + (preview ? '.preview' : '');
   const sidecar = base + '.bgm.json', creditFile = base + '.credits.txt';
   for (const file of [output, sidecar, creditFile]) if (fs.existsSync(file)) throw Error('输出已存在，请使用新文件名：' + file);
   fs.mkdirSync(path.dirname(output), { recursive: true });
@@ -133,22 +149,20 @@ await main(async () => {
     version: 1,
     output: path.basename(output),
     audioType: preview ? 'browser' : 'file',
-    duration, mode, crossfade, segmentLength,
+    duration, mode, seed, crossfade, segmentLength, musicGain, narration,
     fade: fadeLength,
     bitrate: extension === '.m4a' ? bitrate : null,
     sequence: sequence.map(track => track.id),
-    segments: sequence.map((track, i) => {
-      const start = i * (segmentLength - crossfade);
-      return { id: track.id, start, end: Math.min(duration, start + segmentLength) };
-    }),
-    tracks: used.map(({ id, title, author, license, source, gainDb }) => ({ id, title, author, license, source, gainDb }))
+    segments,
+    tracks: used.map(({ id, title, author, license, source, gainDb, bpm, beatOffset }) => ({ id, title, author, license, source, gainDb, bpm, beatOffset }))
   };
   const manifestText = JSON.stringify(manifest, null, 2) + '\n';
-  const creditText = credits(sequence, duration, mode, preview);
+  const creditText = credits(sequence, duration, mode, preview) +
+    (narration ? 'Narration: ' + narration.file + ' (separate from the CC0 music tracks).\n' : '');
   if (preview) {
     const renderer = fs.readFileSync(path.join(root, 'references/preview-bgm.js'), 'utf8');
     const sources = Object.fromEntries(used.map(track => [track.id, fs.readFileSync(path.join(trackDir, track.file)).toString('base64')]));
-    const script = `${renderer}\nglobalThis.VIDEO_BGM_AUDIO = globalThis.createVideoBgm(${manifestText.trim()}, ${JSON.stringify(sources)});\n`;
+    const script = `${renderer}\nglobalThis.VIDEO_BGM_AUDIO = globalThis.createVideoBgm(${manifestText.trim()}, ${JSON.stringify(sources)}, ${JSON.stringify(voiceSource ?? null)});\n`;
     writePreview([[output, script], [sidecar, manifestText], [creditFile, creditText]]);
     console.log(`已生成浏览器配乐脚本：${output}\n在 project.js 前加载此脚本，声明 audio: window.VIDEO_BGM_AUDIO；浏览器首次播放时合成音轨。`);
     console.log(`曲目：${manifest.sequence.join(' → ')}\n方案与署名：${sidecar} · ${creditFile}`);
@@ -158,10 +172,15 @@ await main(async () => {
   const ffmpeg = binaries().ffmpeg;
   if (!ffmpeg) throw Error('缺少 FFmpeg。做 HTML 预览可改用 music.mjs preview 输出 .js，参数和接入方式见 references/music.md');
 
-  const inputArgs = sequence.flatMap(track => ['-i', path.join(trackDir, track.file)]);
-  const filters = sequence.map((track, i) =>
-    `[${i}:a]aresample=48000,volume=${Number(track.gainDb || 0)}dB,aformat=channel_layouts=stereo,atrim=0:${segmentLength},asetpts=PTS-STARTPTS[s${i}]`
-  );
+  const inputArgs = used.flatMap(track => ['-i', path.join(trackDir, track.file)]);
+  const filters = used.map((track, i) => {
+    const outputs = sequence.map((entry, j) => entry === track ? '[in' + j + ']' : '').join('');
+    return `[${i}:a]aresample=48000,aformat=channel_layouts=stereo,asplit=${sequence.filter(t => t === track).length}${outputs}`;
+  });
+  segments.forEach(({ start, end, offset = 0, gainDb = 0 }, i) => {
+    const gain = musicGain * 10 ** (((sequence[i].gainDb || 0) + gainDb) / 20);
+    filters.push(`[in${i}]atrim=start=${offset}:duration=${(end - start).toFixed(6)},asetpts=PTS-STARTPTS,volume=${gain}[s${i}]`);
+  });
   let previous = 's0';
   for (let i = 1; i < sequence.length; i++) {
     const name = i === sequence.length - 1 ? 'joined' : `x${i}`;
@@ -169,21 +188,28 @@ await main(async () => {
     previous = name;
   }
   const outFade = Math.max(0, duration - fadeLength).toFixed(3);
-  filters.push(`[${previous}]afade=t=in:st=0:d=${fadeLength},afade=t=out:st=${outFade}:d=${fadeLength},alimiter=limit=0.95:level=0,atrim=0:${duration}[out]`);
+  const fades = fadeLength ? `afade=t=in:st=0:d=${fadeLength},afade=t=out:st=${outFade}:d=${fadeLength},` : '';
+  filters.push(`[${previous}]${fades}alimiter=limit=0.95:level=0:latency=1,apad,atrim=0:${duration}[out]`);
 
   const codec = extension === '.wav'
     ? ['-c:a', 'pcm_s16le']
     : ['-c:a', 'aac', '-b:a', `${bitrate}k`, '-movflags', '+faststart'];
+  // 多段重组的滤镜描述可能超过 Windows 命令行长度，长方案改由文件传入。
+  const graph = filters.join(';');
+  const temp = path.join(path.dirname(output), '.work-bgm-' + process.pid + '-' + Date.now() + extension);
+  const graphFile = graph.length > 22000 ? path.join(path.dirname(output), '.work-bgm-' + process.pid + '-' + Date.now() + '.txt') : null;
+  if (graphFile) fs.writeFileSync(graphFile, graph, { flag: 'wx' });
   try {
     run(ffmpeg, [
-      '-v', 'error', '-y', ...inputArgs,
-      '-filter_complex', filters.join(';'),
+      '-v', 'error', '-n', ...inputArgs,
+      ...(graphFile ? ['-filter_complex_script', graphFile] : ['-filter_complex', graph]),
       '-map', '[out]', '-t', String(duration), '-ar', '48000', '-ac', '2',
-      ...codec, output
+      ...codec, temp
     ], { timeout: 30 * 60 * 1000 });
-  } catch (error) {
-    if (fs.existsSync(output)) fs.unlinkSync(output);
-    throw error;
+    fs.copyFileSync(temp, output, fs.constants.COPYFILE_EXCL);
+  } finally {
+    if (graphFile) fs.unlinkSync(graphFile);
+    if (fs.existsSync(temp)) fs.unlinkSync(temp);
   }
 
   fs.writeFileSync(sidecar, manifestText, { flag: 'wx' });

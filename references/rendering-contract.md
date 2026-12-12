@@ -54,13 +54,17 @@ window.VIDEO_PROJECT = {
 await window.video.ready;            // 返回实际 meta，含 frames、duration
 await window.video.render(4.2);      // 不启动播放
 await window.video.seek(4.2);        // 暂停播放并定位，通常供人工操作
+await window.video.stepFrame(-1);    // 暂停并退一帧，正数向前
+window.video.setRate(1.5);           // 预览速度，不改变导出 fps 或片长
 await window.video.play();
 window.video.pause();
-window.video.state;                  // time / playing / starting / busy / muted
+window.video.state;                  // time / frame / rate / playing / starting / busy / muted / audioError
 window.video.meta;
 ```
 
 `render` 和 `seek` 按最新请求提交画面。需要逐帧截图或连续读取指定时刻的状态时，逐个 `await` 调用。
+
+左、右方向键在当前画面暂停并步进一帧，连续输入按目标帧累计。进度条聚焦时同样有效。音量滑块或文本框聚焦时保留原生键盘操作。播放速度有 0.5、0.75、1、1.25、1.5 和 2 倍，音画同步变速。音频解码失败时可继续审画面，检查工具会报告音频错误。
 
 ## Canvas 例子
 
@@ -115,7 +119,7 @@ window.VIDEO_PROJECT = {
 - 内嵌视频保持暂停，按 `t` 设置 `currentTime`，等定位结束、时间匹配且 `readyState >= HAVE_CURRENT_DATA` 后再绘制。先在离屏画布合成完整画面，再返回同步函数将整帧贴到可见画布。定位超时或解码失败时抛出错误，或为该时刻绘制明确的占位画面。素材音频另行进入 master。
 - GIF、持续 CSS 动画、WebGL 的非确定行为和无法暂停的第三方部件需先改造或烘焙成可定位素材。工具不会自动把任意网页变成确定性动画。
 
-[内嵌视频示例](embedded-video.js)可用作 `init.mjs` 生成的 5 秒横屏项目的 `project.js`。将本地视频放在 `assets/clip.mp4`，打开 `index.html` 播放或拖动。示例用可见画布和离屏画布保留上一完整帧，预览和导出共用同一定位逻辑。
+[内嵌视频示例](embedded-video.js)可用作 `init.mjs` 生成的 5 秒横屏项目的 `project.js`。将本地视频放在 `assets/clip.mp4`，项目根目录的 `preview-assets.json` 写入 `["assets/clip.mp4"]`，打开 `index.html` 播放或拖动。示例用可见画布和离屏画布保留上一完整帧，预览和导出共用同一定位逻辑。
 
 ## 播放性能检查
 

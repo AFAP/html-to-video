@@ -9,6 +9,8 @@
 </p>
 
 > **用 HTML 做视频，先在浏览器看效果，确认后再逐帧导出 MP4。**
+
+[在线播放 20 秒 DeepSeek 巨鲸短片](https://afap.github.io/html-to-video/) · [HTML 源项目](examples/deepseek-whale/) · [创作说明](examples/deepseek-whale/sources.md)
 > 面向 AI Agent 的视频制作技能，将需求引导、时间轴动画、音画对齐和导出验收放进一套流程。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -34,7 +36,7 @@
 ## 2. 功能特性
 
 - ✅ 通过简短问题明确受众、时长、画幅、节奏、风格、色系和声音。
-- ✅ HTML 可直接双击打开，支持播放、暂停、拖动、重播与全屏；全屏复用底部控制条，只保留视频画面和一条样式一致的浮动控制条（播放/暂停、拖动进度、退出）。
+- ✅ 双击 HTML 即可审片。按 ← / → 暂停并移动一帧，支持 0.5× 至 2× 倍速、静音和全屏。预览操作不改变导出时长。
 - ✅ 支持 DOM/CSS、SVG、Canvas 或混合画面，以绝对秒数计算每一帧。
 - ✅ 支持 `1920×1080` 横屏与 `1080×1920` 竖屏，每次按需制作一个画幅。
 - ✅ 共用画面、音乐与字幕 cue；预览和导出使用同一音轨。
@@ -42,7 +44,7 @@
 - ✅ 按时间混合旁白、配乐和音效，支持循环、淡入淡出与旁白压低配乐。
 - ✅ 组合标题、数字增长、对比条、流程图、图片运镜和字幕条。
 - ✅ 抽样预估渲染耗时与空间，中断后校验版本并复用完整帧。
-- ✅ 内置 CC0 商务配乐曲库：5 首成品曲，支持试听选曲、60 秒循环源和 5/10 分钟交叉淡化轮换；2.54MB 采样库已移除。
+- ✅ 内置 5 首 CC0 音乐，可按章节选段、按组合编号重组、交叉淡化轮换，支持拍点同步和浏览器内旁白避让。
 - ✅ HTML 能打开并播放就交付预览，用户确认后再执行两秒试导出与全片验收。
 - ✅ HTML 预览不依赖 FFmpeg；确认导出后缺少依赖时由 agent 准备，无需安装 npm 包。
 
@@ -57,6 +59,7 @@ html-to-video/
 ├── workbench/               # 可双击打开的商务配乐曲库与选曲页
 ├── references/              # 渲染接口、音频与故障处理
 ├── examples/
+│   ├── deepseek-whale/                 # 20 秒三维巨鲸，代码生成画面与声音
 │   └── deepseek-flash-4.1-1017-abyss/  # 示例源码、音轨、MP4 与预览动图
 ├── tests/                   # 工具自检
 ├── README.md                # 中文使用说明
@@ -64,7 +67,7 @@ html-to-video/
 └── LICENSE                  # MIT 许可
 ```
 
-将生成物放在 `output/`，依赖缓存放在 `.cache/`。这两个目录以及其他本地示例不提交到仓库；随附的 `demo.mp4` 和 `preview.gif` 用作演示素材。
+将生成物放在 `output/`，依赖缓存放在 `.cache/`。20 秒巨鲸示例由浏览器实时生成画面和配乐，下载后双击 `examples/deepseek-whale/index.html` 即可离线观看。60 秒深海示例另附 `demo.mp4` 和 `preview.gif`。
 
 ## 4. 快速开始
 
@@ -133,11 +136,13 @@ node scripts/mix-audio.mjs my-video/mix.json --out my-video/assets/master.wav
 
 导入字幕 JS 后在 `project.js` 前加载，设置 `captions: window.VIDEO_CAPTIONS`。混音配置逐条声明素材、角色、起点、裁剪和音量，生成 master 后接入 `audio.src` 并先在 HTML 试听，详见 [字幕与混音](references/audio.md)。
 
-模板还提供 `VideoComponents.create(stage, ctx)`，可组合 `title/counter/comparison/flow/image/lowerThird`；统一由 `scene.render(t)` 驱动，图片用 `await scene.ready()` 等待就绪，详见 [组件接口与示例](references/components.md)。
+模板提供 `VideoComponents.create(stage, ctx)`，支持主题、标题、逐字高亮、图表、时间轴、图像、转场与视差运镜。用 `scene.render(t)` 统一驱动，图片用 `await scene.ready()` 等待就绪。详见[组件接口与示例](references/components.md)。
 
 ## 6. 配置项
 
 ### 商务配乐曲库
+
+短片可用 `node scripts/music.mjs preview my-video/assets/score.js --duration 20 --mode remix --seed 7` 重组音乐。添加 `--voice voice.wav` 后，浏览器可以直接混入旁白，在有人声时自动压低配乐。试听音量不会写回源文件。接入方法和章节编排见[配乐说明](references/music.md)。
 
 双击 [workbench/index.html](workbench/index.html)，试听 5 首 FreePD CC0 商务曲目（科技、数据/信息系统、产品、品牌、科普），勾选本次要用的曲目、目标时长和拼接方式，复制页面生成的命令即可。曲目作者、授权和来源见 [曲库授权](workbench/LICENSES.md)。
 

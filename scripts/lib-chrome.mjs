@@ -16,14 +16,20 @@ export async function launch() {
   } catch (error) {
     throw new BrowserUnavailableError(error.message, { cause: error });
   }
-  const proc = spawn(exe, [
+  let proc;
+  try {
+    proc = spawn(exe, [
     '--headless=new', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1',
     '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
     '--disable-extensions', '--disable-background-networking', '--disable-component-update',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows', '--force-color-profile=srgb',
     '--hide-scrollbars', '--mute-audio', 'about:blank'
-  ], { stdio: 'ignore', windowsHide: true });
+    ], { stdio: 'ignore', windowsHide: true });
+  } catch (error) {
+    try { fs.rmdirSync(profile); } catch { /* 仅移除空的临时配置目录 */ }
+    throw new BrowserUnavailableError(error.message, { cause: error });
+  }
   let spawnError, ws, cleanupDone = false;
   proc.on('error', e => { spawnError = e; });
   const pending = new Map(), listeners = new Map();
@@ -85,6 +91,7 @@ export async function launch() {
       } else for (const fn of listeners.get(msg.method) || []) fn(msg.params, msg.sessionId);
     });
     function send(method, params = {}, sessionId) {
+      if (ws.readyState !== WebSocket.OPEN) return Promise.reject(new BrowserUnavailableError('浏览器连接已关闭'));
       const id = ++nextId;
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => { pending.delete(id); reject(Error('CDP 超时：' + method)); }, 30000);
