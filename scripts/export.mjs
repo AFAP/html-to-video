@@ -1,20 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { args, allowArgs, format, number, main, writeJson, readJson, inside, hash } from './lib-cli.mjs';
+import { args, allowArgs, number, main, writeJson, readJson, inside, hash } from './lib-cli.mjs';
 import { doctor, run } from './lib-machine.mjs';
 import { launch } from './lib-chrome.mjs';
-import { htmlFile, openProject, frame, sampleFrames, deterministic } from './lib-project.mjs';
+import { htmlFile, projectFormat, openProject, frame, sampleFrames, deterministic } from './lib-project.mjs';
 import { verify } from './lib-verify.mjs';
+import { selectClip } from './lib-clip.mjs';
 import { projectSnapshot, rendererHash, fingerprint, assertResume, validFrame, estimateFrames, acquireLock } from './lib-render-state.mjs';
 import { DEFAULT_JOBS, MAX_JOBS, resolveJobs, planWork, renderFrames } from './lib-parallel.mjs';
 import '../templates/captions.js';
 await main(async () => {
   const o = args(undefined, ['smoke', 'silent', 'resume', 'estimate']);
-  allowArgs(o, ['format', 'out', 'crf', 'preset', 'jobs', 'smoke', 'silent', 'resume', 'estimate']);
-  if (o._.length !== 1) throw Error('用法：node scripts/export.mjs <项目或HTML> [--format portrait] [--smoke] [--out 目录] [--silent] [--jobs 4] [--estimate|--resume]');
+  allowArgs(o, ['format', 'out', 'crf', 'preset', 'jobs', 'smoke', 'silent', 'resume', 'estimate', 'from', 'to', 'chapter']);
+  if (o._.length !== 1) throw Error('用法：node scripts/export.mjs <项目或HTML> [--chapter 序号或标题 | --from 秒 --to 秒] [--format portrait] [--smoke] [--out 目录] [--silent] [--jobs 4] [--estimate|--resume]');
   if (o.estimate && o.resume) throw Error('--estimate 与 --resume 不同时使用');
-  const file = htmlFile(o._[0]), mode = format(o.format);
+  const file = htmlFile(o._[0]), mode = projectFormat(file, o.format);
   const jobs = resolveJobs(o.jobs === undefined ? undefined : number(o.jobs, DEFAULT_JOBS, 1, MAX_JOBS, 'jobs'));
   const crf = number(o.crf, 18, 0, 35, 'crf'), preset = o.preset || 'medium';
   if (!['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow'].includes(preset)) throw Error('不支持的 preset');
@@ -32,8 +33,11 @@ await main(async () => {
   try {
     if (!o.estimate) { fs.mkdirSync(out, { recursive: true }); release = acquireLock(out); }
     browser = await launch();
-    const p = await openProject(browser, file, mode);
-    const count = o.smoke ? Math.min(p.meta.frames, p.meta.fps * 2) : p.meta.frames, audio = !o.silent && !!p.meta.audio;
+    const project = await openProject(browser, file, mode);
+    const { meta, clip } = selectClip(project.meta, o);
+    const p = { ...project, meta: { ...meta, clip }, offsetFrame: clip.startFrame };
+    const count = meta.frames, audio = !o.silent && !!p.meta.audio;
+    if (clip.partial) console.log(`导出原片 [${clip.start}, ${clip.end}) 秒，共 ${count} 帧`);
     const identity = { source: snapshot.sha256, entry: path.basename(file), meta: p.meta, count, audio, crf, preset, smoke: !!o.smoke, browser: browser.version.product, browserPath: browser.executable, renderer: await rendererHash(), node: process.version, ffmpeg: run(env.ffmpeg, ['-version']).split(/\r?\n/)[0] };
     if (o.resume) {
       manifest = readJson(reportFile); assertResume(manifest, identity);
@@ -88,7 +92,9 @@ await main(async () => {
         if (fs.statSync(sourceAudio).size !== length) throw Error('WAV 分块传输长度不符');
       }
       track = path.join(out, 'master.wav');
-      run(env.ffmpeg, ['-v', 'error', '-y', '-i', sourceAudio, '-af', 'apad', '-t', String(manifest.duration), '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', track], { timeout: 300000 });
+      // 先补足短音轨，再按同一组视频帧边界截取。所有支持的 fps 均整除 48000。
+      const cut = `aresample=48000,apad,atrim=start_sample=${clip.startFrame * 48000 / meta.fps}:end_sample=${clip.endFrame * 48000 / meta.fps},asetpts=N/SR/TB`;
+      run(env.ffmpeg, ['-v', 'error', '-y', '-i', sourceAudio, '-af', cut, '-t', String(manifest.duration), '-ar', '48000', '-ac', '2', '-c:a', 'pcm_s16le', track], { timeout: 300000 });
     }
     if (p.meta.captions?.length) {
       const cues = p.meta.captions.filter(c => c.start < manifest.duration).map(c => ({ ...c, end: Math.min(c.end, manifest.duration) }));

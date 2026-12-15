@@ -1,7 +1,7 @@
 {
   "name": "html-to-video",
-  "version": "2.1.0",
-  "description": "可直接打开的 HTML 动画与确定性逐帧 MP4 导出技能",
+  "version": "2.2.0",
+  "description": "用 HTML 制作系统演示、讲解和动画视频，支持逐帧导出 MP4 整片或片段",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -14,8 +14,8 @@
   },
   "scripts": {
     "doctor": "node scripts/doctor.mjs",
-    "test": "node --test tests/pipeline.test.mjs tests/features.test.mjs tests/music.test.mjs",
-    "test:integration": "node --test tests/integration.test.mjs tests/music-browser.test.mjs"
+    "test": "node --test tests/pipeline.test.mjs tests/features.test.mjs tests/music.test.mjs tests/demo.test.mjs",
+    "test:integration": "node --test tests/integration.test.mjs tests/music-browser.test.mjs tests/demo-browser.test.mjs"
   },
   "dependencies": {}
 }

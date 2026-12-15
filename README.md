@@ -11,6 +11,15 @@
 > **用 HTML 做视频，先在浏览器看效果，确认后再逐帧导出 MP4。**
 
 [在线播放 20 秒 DeepSeek 巨鲸短片](https://afap.github.io/html-to-video/) · [HTML 源项目](examples/deepseek-whale/) · [创作说明](examples/deepseek-whale/sources.md)
+
+**系统介绍和软件操作演示**适合用截图或操作手册制作。内置[模拟报销示例](references/demo-expense.json)，运行下方命令后双击 `output/expense/index.html`。本地语音不可用时保留字幕，网页制作不依赖 FFmpeg。
+
+```bash
+node scripts/demo.mjs references/demo-expense.json --out output/expense --tts auto --music chronos
+```
+
+通过[步骤清单](references/system-demo.md)组合鼠标、触屏、键盘、表单、局部放大和讲解。改稿后用 `--update` 更新网页。用户确认后可以[只导出需要的章节或时间段](references/export.md#片段与章节导出)。普通动画可用 `--narration-only` 独立生成讲解素材。
+
 > 面向 AI Agent 的视频制作技能，将需求引导、时间轴动画、音画对齐和导出验收放进一套流程。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -165,6 +174,8 @@ node scripts/music.mjs build output/my-video/assets/bgm.m4a --duration 300 --mod
 | `--jobs` | `4` | 并行渲染路数（1–8，`1` 为串行）；每路一个独立浏览器实例 |
 | `--estimate` | 关闭 | 抽样估算渲染耗时与空间，不生成帧或影片 |
 | `--resume` | 关闭 | 核对版本并续跑同一输出目录 |
+| `--chapter` | 全片 | 按序号或唯一章节名导出 |
+| `--from` / `--to` | 全片 | 以秒选择原片区间，不能和 `--chapter` 同用 |
 | `CHROME_PATH` | 自动查找 | 指定 Chrome/Edge 可执行文件 |
 | `FFMPEG` / `FFPROBE` | 自动查找 | 指定 FFmpeg 与 ffprobe 可执行文件 |
 | `HTML_VIDEO_FFMPEG_DIR` | 自动查找 | 指定 FFmpeg 所在的 `bin` 目录 |
@@ -209,6 +220,7 @@ WorkBuddy 固定使用**根目录平铺包**：zip 根目录直接是 `SKILL.md`
 - [技能入口与制作规范](SKILL.md)
 - [时间驱动的渲染接口](references/rendering-contract.md)
 - [音轨、配音与字幕](references/audio.md)
+- [系统截图演示与智能讲解](references/system-demo.md)
 - [可组合画面组件](references/components.md)
 - [导出预估与中断续跑](references/export.md)
 - [商务配乐曲库与长音轨](references/music.md)

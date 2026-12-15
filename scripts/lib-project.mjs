@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { sizes, hash } from './lib-cli.mjs';
+import { sizes, hash, format, readJson } from './lib-cli.mjs';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export function htmlFile(input) {
   if (!input) throw Error('请提供项目目录或 HTML 文件');
@@ -9,6 +9,18 @@ export function htmlFile(input) {
   const file = fs.statSync(resolved).isDirectory() ? path.join(resolved, 'index.html') : resolved;
   if (!fs.existsSync(file) || !/\.html?$/i.test(file)) throw Error('找不到 HTML：' + file);
   return file;
+}
+export function projectFormat(file, requested) {
+  const record = path.join(path.dirname(file), '.video-output.json');
+  if (path.basename(file) === 'index.html' && fs.existsSync(record)) {
+    const info = readJson(record);
+    if (info.generator === 'html-to-video/demo/1' && info.settings?.format) {
+      const mode = format(info.settings.format);
+      if (requested !== undefined && format(requested) !== mode) throw Error('本次演示的实际画幅为 ' + mode);
+      return mode;
+    }
+  }
+  return format(requested);
 }
 export async function openProject(browser, file, mode, exporting = true) {
   const page = await browser.newPage();
@@ -42,7 +54,7 @@ export async function frame(project, n) {
   await project.page.eval(async t => {
     await window.video.render(t);
     await new Promise(requestAnimationFrame);
-  }, n / project.meta.fps);
+  }, ((project.offsetFrame ?? 0) + n) / project.meta.fps);
   if (project.page.errors.length) throw Error(project.page.errors.join('\n'));
   return project.page.screenshot(project.rect);
 }

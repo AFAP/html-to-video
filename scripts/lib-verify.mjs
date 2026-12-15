@@ -2,6 +2,40 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readJson, writeJson, hash, inside } from './lib-cli.mjs';
 import { binaries, run } from './lib-machine.mjs';
+// 每批仅解码一次影片，避免从头解码到每一个字幕边界。保留所有样本及独立误差判定。
+function compareSamples(ffmpeg, movie, out, manifest, check, maxMae) {
+  const w = manifest.width > manifest.height ? 320 : 180, h = manifest.width > manifest.height ? 180 : 320;
+  const stride = w * h * 3;
+  const samples = [...manifest.samples].sort((a, b) => a.frame - b.frame);
+  const scale = `scale=${w}:${h}`;
+  const raw = ['-vsync', '0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'];
+  for (let i = 0; i < samples.length; i += 128) {
+    const batch = samples.slice(i, i + 128);
+    const select = batch.map(s => `eq(n\\,${s.frame})`).join('+');
+    const decoded = run(ffmpeg, ['-v', 'error', '-xerror', '-i', movie, '-vf', 'select=' + select + ',' + scale,
+      '-frames:v', String(batch.length), ...raw], { binary: true, timeout: 300000 });
+    if (decoded.length !== batch.length * stride) throw Error('无法按顺序解码影片样本帧');
+    for (let j = 0; j < batch.length;) {
+      const pngs = [];
+      let size = 0;
+      while (j + pngs.length < batch.length && size < 24 * 1024 * 1024) {
+        const reference = path.resolve(out, batch[j + pngs.length].file);
+        if (!inside(out, reference)) throw Error('样本路径越出输出目录');
+        const bytes = fs.readFileSync(reference);
+        size += bytes.length; pngs.push(bytes);
+      }
+      const refs = run(ffmpeg, ['-v', 'error', '-xerror', '-f', 'image2pipe', '-c:v', 'png', '-i', 'pipe:0',
+        '-vf', scale, ...raw], { binary: true, input: Buffer.concat(pngs) });
+      if (refs.length !== pngs.length * stride) throw Error('无法解码原始样本帧');
+      for (let k = 0; k < pngs.length; k++, j++) {
+        let sum = 0;
+        for (let n = 0; n < stride; n++) sum += Math.abs(refs[k * stride + n] - decoded[j * stride + n]);
+        const mae = sum / stride;
+        check(`样本帧 ${batch[j].frame}`, mae <= maxMae, { mae: Number(mae.toFixed(3)), threshold: maxMae });
+      }
+    }
+  }
+}
 export function verify(out, maxMae = 8) {
   const manifest = readJson(path.join(out, 'render.json'));
   const checks = [], { ffmpeg, ffprobe } = binaries();
@@ -28,18 +62,7 @@ export function verify(out, maxMae = 8) {
     if (manifest.audio && a) check('音轨时长', Math.abs(Number(a.duration) - manifest.duration) < 0.1, Number(a.duration));
     run(ffmpeg, ['-v', 'error', '-xerror', '-i', movie, '-f', 'null', '-'], { timeout: 300000 });
     check('全片解码', true, '无解码错误');
-    const w = manifest.width > manifest.height ? 320 : 180, h = manifest.width > manifest.height ? 180 : 320;
-    for (const s of manifest.samples) {
-      const reference = path.resolve(out, s.file);
-      if (!inside(out, reference)) throw Error('样本路径越出输出目录');
-      const ref = run(ffmpeg, ['-v', 'error', '-i', reference, '-vf', `scale=${w}:${h}`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { binary: true });
-      const dec = run(ffmpeg, ['-v', 'error', '-i', movie, '-vf', `select=eq(n\\,${s.frame}),scale=${w}:${h}`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { binary: true, timeout: 300000 });
-      if (ref.length !== w * h * 3 || dec.length !== ref.length) throw Error('无法解码样本帧 ' + s.frame);
-      let sum = 0;
-      for (let i = 0; i < ref.length; i++) sum += Math.abs(ref[i] - dec[i]);
-      const mae = sum / ref.length;
-      check(`样本帧 ${s.frame}`, mae <= maxMae, { mae: Number(mae.toFixed(3)), threshold: maxMae });
-    }
+    compareSamples(ffmpeg, movie, out, manifest, check, maxMae);
     report.sha256 = digest;
     report.ok = checks.every(c => c.ok);
   } catch (e) { check('验收执行', false, e.message); }

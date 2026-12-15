@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { args, allowArgs, format, main, writeJson } from './lib-cli.mjs';
+import { args, allowArgs, main, writeJson } from './lib-cli.mjs';
 import { BrowserUnavailableError, launch } from './lib-chrome.mjs';
-import { htmlFile, openProject, frame, sampleFrames, deterministic, playbackCheck } from './lib-project.mjs';
+import { htmlFile, projectFormat, openProject, frame, sampleFrames, deterministic, playbackCheck } from './lib-project.mjs';
 import { staticCheck } from './lib-static-check.mjs';
 await main(async () => {
   const o = args(undefined, ['quick', 'static']); allowArgs(o, ['format', 'out', 'quick', 'static']);
   if (o._.length !== 1 || (o.quick && o.static)) throw Error('用法：node scripts/check.mjs <项目或HTML> [--format portrait] [--out 目录] [--quick|--static]');
-  const file = htmlFile(o._[0]), mode = format(o.format);
+  const file = htmlFile(o._[0]), mode = projectFormat(file, o.format);
   const out = path.resolve(o.out || path.join('output', 'preview-' + mode));
   fs.mkdirSync(out, { recursive: true });
   const report = { ok: false, file, format: mode, quick: !!o.quick, verification: 'browser', artifacts: [], checkedAt: new Date().toISOString() };

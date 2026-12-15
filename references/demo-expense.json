@@ -1,0 +1,26 @@
+{
+  "title": "禾页办公 · 提交报销单",
+  "format": "landscape",
+  "simulated": true,
+  "screens": {
+    "home": "expense-home.svg",
+    "form": "expense-form.svg",
+    "result": "expense-result.svg"
+  },
+  "steps": [
+    { "title": "打开报销列表", "screen": "home", "action": "show",
+      "text": "在财务管理中，打开「我的报销」。" },
+    { "title": "新建报销单", "screen": "home", "action": "click", "label": "新建报销",
+      "rect": { "x": 0.86625, "y": 0.1475, "width": 0.105, "height": 0.07 },
+      "text": "点击右上角的「新建报销」。" },
+    { "title": "填写报销事由", "screen": "form", "action": "type", "label": "报销事由",
+      "rect": { "x": 0.225, "y": 0.37, "width": 0.355, "height": 0.0625 },
+      "input": "客户交流会资料印刷", "text": "在事由栏写清用途，比如客户交流会资料印刷。" },
+    { "title": "核对金额并提交", "screen": "form", "action": "click", "label": "提交审批",
+      "rect": { "x": 0.83125, "y": 0.795, "width": 0.105, "height": 0.07375 },
+      "text": "核对金额和发票，确认无误后点击「提交审批」。" },
+    { "title": "查看审批进度", "screen": "result", "action": "focus", "label": "当前进度",
+      "rect": { "x": 0.8025, "y": 0.4475, "width": 0.089, "height": 0.06 },
+      "text": "回到列表。状态显示「审批中」，说明单据已经提交。" }
+  ]
+}

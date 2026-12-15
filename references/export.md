@@ -1,6 +1,20 @@
 # 导出预估与中断续跑
 
-仅在用户看过当前 HTML 并确认导出后使用。预估、试导出和正式导出都不替代 HTML 审片。
+仅在用户看过当前 HTML 并确认导出后使用。先在网页中审片。
+
+## 片段与章节导出
+
+用户只要某一段时，选下面一种方式。默认仍导出整片。
+
+```bash
+node scripts/export.mjs path/to/my-video --chapter 2 --out output/part-2
+node scripts/export.mjs path/to/my-video --chapter "提交审批" --out output/submit
+node scripts/export.mjs path/to/my-video --from 8.2 --to 15 --out output/clip
+```
+
+`--chapter` 接受从 1 开始的序号或唯一的完整章节标题，纯数字按序号解释。与 `--from`、`--to` 互斥。区间单位为原片秒数，包含起点，不含终点，省略一端时使用片头或片尾。边界向上取到最近的帧。`--smoke` 只取所选段的前两秒，`--estimate` 也按所选段计算。续跑要保留原来的范围参数。
+
+不必先生成整片 MP4。仅绘制选定范围的帧，画面继续使用原片绝对时间，源音轨从相同位置截取，章节、字幕和文件帧号从零开始。程序化音轨仍会先合成完整音频。`render.json` 的 `clip.startFrame`、`endFrame`、`start`、`end` 记录实际来源区间，`partial` 表示指定过范围。片段验收只对该区间有效。
 
 ## 耗时与空间预估
 

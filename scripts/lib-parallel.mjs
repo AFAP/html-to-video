@@ -45,7 +45,8 @@ export async function renderFrames({ primary, todo, file, mode, framesDir, frame
       const opened = await Promise.allSettled(Array.from({ length: ranges.length - 1 }, async () => {
         const instance = await launch();
         extra.push(instance);
-        return { project: await openProject(instance, file, mode) };
+        const page = await openProject(instance, file, mode);
+        return { project: { ...page, offsetFrame: primary.offsetFrame } };
       }));
       const failed = opened.find(result => result.status === 'rejected');
       if (failed) throw failed.reason;

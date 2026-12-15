@@ -12,6 +12,14 @@
 
 [Play the 20-second DeepSeek whale film online](https://afap.github.io/html-to-video/) · [HTML source](examples/deepseek-whale/) · [Production notes](examples/deepseek-whale/sources.md)
 
+**Software walkthroughs and product demos** can use screenshots, cursor clicks, taps, typing, keyboard shortcuts and close-ups. Try the [sample expense claim](references/demo-expense.json) and open `output/expense/index.html`. Local narration falls back to captions when no suitable voice is available.
+
+```bash
+node scripts/demo.mjs references/demo-expense.json --out output/expense --tts auto --music chronos
+```
+
+Use `--update` to rebuild after edits, or `--narration-only` to produce a separate voice track and caption timeline. After approval, export the entire film or select a clip with `--chapter 2` or `--from 5 --to 12`.
+
 Use the left and right arrow keys to pause and step one frame. Preview at 0.5× to 2×, mute audio, or audition music and narration levels. These controls only affect the preview. The template includes animated charts, timelines, text reveals, camera moves and transitions. The five bundled clips support seeded arrangements and chapter cues. Use `music.mjs preview` with `--voice` for automatic music ducking without FFmpeg.
 > An AI agent skill that combines creative briefing, timeline animation, audiovisual timing, and export verification.
 
@@ -165,6 +173,8 @@ The 60-second sources are joined with 2-second equal-power crossfades to the req
 | `--jobs` | `4` | Parallel rendering lanes, 1–8 (`1` = serial); each lane uses its own browser instance |
 | `--estimate` | Off | Sample rendering time and disk usage without producing frame files or MP4 |
 | `--resume` | Off | Validate the project version and continue in the same output directory |
+| `--chapter` | Entire video | Export a chapter by one-based index or unique title |
+| `--from` / `--to` | Entire video | Select the source interval in seconds. Mutually exclusive with `--chapter` |
 | `CHROME_PATH` | Auto-detected | Path to the Chrome/Edge executable |
 | `FFMPEG` / `FFPROBE` | Auto-detected | Paths to FFmpeg and ffprobe executables |
 | `HTML_VIDEO_FFMPEG_DIR` | Auto-detected | Directory containing the FFmpeg binaries |

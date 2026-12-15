@@ -2,25 +2,31 @@
 name: html-to-video
 display_name: 视频制作器
 display_name_en: HTML Video Creator
-description: 用 HTML、CSS、SVG 或 Canvas 制作介绍视频、科普动画、动态演示和宣传短片，或将已有网页动画导出为 MP4；需要配乐时从内置 CC0 商务曲库选择并生成 5/10 分钟长音轨。先交付可直接播放的 HTML 供用户查看效果，确认后再逐帧导出视频。
-description_zh: 用代码制作全高清横竖屏视频，支持动态图表、时间轴、镜头动效、字幕和按章节配乐。浏览器可逐帧查看、倍速播放、试听旁白与音乐，确认后再导出 MP4。
-description_en: Create playable, seekable HTML videos with full-HD landscape or portrait layouts, captions and a bundled CC0 business music library. Review the HTML and audition the music first, then export MP4.
-version: 2.1.0
+description: 把系统截图、操作手册、数据或文案制作成可播放的 HTML 视频，也能将已有网页动画导出为 MP4。适用于软件与操作系统演示、业务系统介绍、操作培训、产品发布、数据汇报和科普讲解。支持鼠标操作演示、局部放大、讲解配音、字幕和配乐。先看网页，确认后按需导出整片或片段。
+description_zh: 适用于系统介绍、软件操作培训、产品演示、数据汇报和科普短片。用截图演示点击、输入和滚动，配合局部放大、讲解、字幕与音乐。先在浏览器播放，确认后可导出整片或指定章节的 MP4。
+description_en: Turn screenshots, manuals, data or scripts into playable HTML videos for software and OS walkthroughs, staff training, product launches, reports and explainers. Add cursor actions, close-ups, narration, captions and music. Review in a browser, then export the approved video or a selected chapter to MP4.
+version: 2.2.0
 author: 阿富
 examples_zh:
   - "把这份销售数据做成 45 秒的横屏数据汇报，重点讲清同比变化和三个关键指标，先给我 HTML 预览。"
-  - "用这篇文章做一条 60 秒竖屏科普讲解，配字幕和商务配乐，先在浏览器里试看试听。"
+  - "根据这几张系统截图，做一条横屏操作培训视频，演示如何提交报销单。放大关键按钮，配上中文讲解和字幕，先给我网页试看。"
   - "把这份产品发布要点做成 30 秒深色科技风宣传短片，确认 HTML 没问题后再导出 MP4。"
 examples_en:
   - "Turn this sales data into a 45-second landscape report video covering the year-over-year change and three key metrics; show me the HTML preview first."
-  - "Make a 60-second portrait science explainer from this article, with captions and business music; let me preview and audition it in the browser first."
+  - "Use these screenshots to demonstrate how to submit an expense claim in a landscape training video. Zoom in on key controls and add narration and captions. Show me the HTML first."
   - "Create a 30-second dark tech-style launch video from these product highlights; export MP4 after I approve the HTML."
 disable-model-invocation: true
 ---
 
 # HTML 视频创作与导出管线
 
-制作可双击播放的 HTML 项目，将播放、拖动和逐帧导出接入同一个绝对时间入口。先完成并检查 HTML，让用户实际播放、查看效果；用户确认后再试导出、导出全片并验收。按项目需求选择构图、配色、字体、镜头与声音。
+制作可双击播放的 HTML 项目，播放、拖动和逐帧导出共用同一时间轴。先交付网页，用户确认后按需导出整片、章节或时间段。
+
+## 适用场景
+
+- **系统介绍与操作培训**。用 Windows、macOS、移动应用、网页或企业业务系统的实际截图演示入口、操作和结果。根据截图或手册编排连续播放的短片，见 @references/system-demo.md。只做系统概览时，按用户要解决的问题串联功能。
+- **产品发布与宣传**。结合品牌素材、界面特写、标题和运镜展示卖点。
+- **数据汇报与科普讲解**。将有来源的数据、文章或讲稿转成图表、流程和带旁白的分镜。
 
 ## 先预览，确认后导出
 
@@ -56,7 +62,9 @@ disable-model-invocation: true
 
 ## 选择工作方式
 
-- **制作新视频**：按下面的标准工作流，用 `scripts/init.mjs` 生成可独立播放的项目，再按内容创作。
+- **有系统截图或操作手册**。优先整理为一份步骤清单，用 `node scripts/demo.mjs story.json --out 项目` 直接生成可播放的网页，无需再初始化。已有清单时只改受影响的步骤或截图。参阅 @references/system-demo.md。
+- **需要智能讲解**。用简短口语解释操作意图和能观察到的结果。按需用 `--tts auto` 生成本机语音，或提供分句 WAV。普通动画也可用 `--narration-only` 单独生成配音、字幕和时间表。缺少可用音色时先交付字幕版，说明实际声音状态。
+- **制作普通动画**。按下面的标准工作流，用 `scripts/init.mjs` 生成可独立播放的项目，再按内容创作。
 - **已有 HTML 动画要导出**：读 @references/rendering-contract.md，把动画改为可由绝对秒数定位，并接入统一播放器。改变了画面、节奏或声音时先提供更新后的 HTML 预览；已确认的当前版本可直接导出。不要直接录屏后当作逐帧导出。
 - **使用 DOM/CSS、SVG、Canvas 或混合画面**：都放在同一个 `#stage`，实现同一个 `VIDEO_PROJECT.render(t, context)`；按渲染契约准备资源，不需要先转成 Canvas。
 - 旁白、字幕和音画对齐见 @references/audio.md。单条旁白与内置配乐可用 `music.mjs preview --voice` 在浏览器混音并自动压低音乐。已有 FFmpeg 时，多轨混音可用 `scripts/mix-audio.mjs`。字幕优先声明 `VIDEO_PROJECT.captions`。
@@ -71,7 +79,7 @@ disable-model-invocation: true
 
 1. 按上方引导补齐必要需求，形成创作简报。**单次只制作一个画幅**。用户未说明画幅且上下文也不能确定时，先问：“这条做 1920×1080 横屏（推荐），还是 1080×1920 竖屏？”可与时长等问题合并询问；等待回答时可整理内容与事实。用户已有选择就不再问；明确让 agent 决定时默认横屏。默认 30fps，运动密集的作品可用 60fps。只有用户明确要求双版本时，才分别制作、导出和验收。
 2. 按简报写简短分镜表：每幕的起止秒数、要表达的内容、画面变化、声音与事实来源。保留用户给定的章节和段落顺序。缺少事实数据时写“未提供”或“待核实”，用定性描述或省略相应图表，不自行填写业务数值或算出趋势。只有用户授权使用示例数据时才使用，并在画面和说明中标注“模拟数据”。
-3. 创建 HTML 项目；初始化只需 Node.js ≥22，播放只需浏览器，自动检查另需 Chrome/Edge：
+3. 截图演示按 [系统演示与智能讲解](references/system-demo.md) 用 `demo.mjs` 生成，已有完整项目可直接到第 5 步。其他新动画用以下命令创建。初始化只需 Node.js ≥22，播放只需浏览器，浏览器实测另需 Chrome/Edge。
 
    ```bash
    node scripts/init.mjs "path/to/my-video" --format landscape --fps 30 --duration 30
@@ -97,7 +105,7 @@ disable-model-invocation: true
 
    全量 `check.mjs`（不加 `--quick`）不是导出前置条件：只有项目包含异步素材、随机/非确定渲染、字体风险，或用户要求关键帧总览时，才在导出前运行它并目检 `sheet.png`；导出命令本身会抽样检查确定性并做最终验收。不要为了“再确认一次”而重复跑同一份 HTML 的全量检查。
 
-   可先用 `--estimate` 查看渲染耗时与空间估算，不创建帧或 MP4；实际编码和验收另计。再试导出两秒，检查截图、编码和音轨链路，通过后直接导出完整作品，无须在两次导出之间再问一次：
+   只要某段时，给以下命令都加同一组 `--chapter 2` 或 `--from 8 --to 16`，直接从原片渲染指定区间，详见 [片段与章节导出](references/export.md#片段与章节导出)。正式导出内置估算，需要提前评估时才单独运行 `--estimate`。先用 `--smoke` 试导出前两秒，通过后直接导出约定范围。目标本身不超过两秒时只需正式导出一次。
 
    ```bash
    node scripts/export.mjs "path/to/my-video" --format landscape --estimate --out output/my-film
@@ -143,7 +151,7 @@ disable-model-invocation: true
 | 产物 | 用途 |
 | --- | --- |
 | `index.html` + 项目脚本/样式/素材 | 预览阶段交付，可双击播放和继续编辑的源项目 |
-| `video.mp4` | 用户确认后导出的最终视频，正式导出应覆盖全片 |
+| `video.mp4` | 用户确认后导出全片或用户明确指定的区间，按 `render.json` 的 `clip` 核对范围 |
 | `render.json` | 导出后生成：实际尺寸、fps、帧数、时长、音轨、状态、样本和影片哈希 |
 | `verify-report.json` | 导出后生成：尺寸、帧率、帧数、时长、编码、音轨、全片解码、样本压缩误差 |
 | `check-report.json` | 按 `verification` 区分浏览器实测与静态核对，只交付本次 `artifacts` 列出的截图。浏览器快检通过才生成 `first-frame.png` |
@@ -161,6 +169,7 @@ disable-model-invocation: true
 
 - `templates/`：可直接双击预览播放器的示例（未初始化时使用演示参数），也是 `init.mjs` 的复制源。
 - `scripts/init.mjs`：创建独立项目，拒绝覆盖已有目录。
+- `scripts/demo.mjs` 根据系统截图和步骤生成演示，也可单独生成讲解、配音和字幕。
 - `scripts/doctor.mjs`：检查依赖及编码器，实际启动临时浏览器截图。
 - `scripts/check.mjs`：`--quick` 用真实浏览器检查预览，环境不可用时写静态报告。`--static` 只用 Node 核对结构和资源。完整模式用于确认预览后按需检查导出。
 - `scripts/export.mjs`：逐帧渲染（默认 4 路并行）、可选音轨、合成与自动验收。
